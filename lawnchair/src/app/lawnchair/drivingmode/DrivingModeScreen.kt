@@ -38,6 +38,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
@@ -55,7 +56,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.lawnchair.data.drivingmode.DrivingModeButtonAssignment
 import app.lawnchair.data.drivingmode.DrivingModeButtonRepository
 import app.lawnchair.data.drivingmode.DrivingModeSlot
@@ -102,8 +102,30 @@ fun DrivingModeScreen(
         val stayAwake by prefs2.drivingModeStayAwake.asState()
 
         val repository = remember { DrivingModeButtonRepository.INSTANCE.get(context) }
-        val assignments by repository.assignments.collectAsStateWithLifecycle()
+        // Deliberately not collectAsStateWithLifecycle(): this overlay is a plain view added to
+        // the launcher's drag layer, and after the activity is recreated (e.g. by a preference
+        // change) it was observed showing the initial empty map forever even though the database
+        // query had returned the real assignments. Don't let the collection depend on which
+        // lifecycle owner the view tree happens to resolve to.
+        val assignments by repository.assignments.collectAsState()
         val scope = rememberCoroutineScope()
+
+        // Diagnostics for the intermittent "dead overlay" fault: if this stops ticking, the
+        // Compose frame clock is stalled; the owner state shows which lifecycle the view tree sees.
+        val lifecycleOwner = androidx.lifecycle.compose.LocalLifecycleOwner.current
+        LaunchedEffect(Unit) {
+            Log.d(TAG, "composed: owner=${lifecycleOwner.lifecycle.currentState} " +
+                "launcherOwner=${launcher.lifecycle.currentState} sameOwner=${lifecycleOwner === launcher}")
+            var frames = 0
+            while (true) {
+                androidx.compose.runtime.withFrameNanos { }
+                frames++
+                if (frames % 300 == 0) {
+                    Log.d(TAG, "compose frames=$frames owner=${lifecycleOwner.lifecycle.currentState}")
+                }
+            }
+        }
+        LaunchedEffect(assignments.size) { Log.d(TAG, "assignments=${assignments.size}") }
 
         // Rotating re-triggers Launcher.onHandleConfigurationChanged(), which re-applies the
         // current LauncherState's own hotseat/workspace visibility defaults - undoing the manual

@@ -161,7 +161,7 @@ public class ItemLongClickListener {
 
         // Start the drag
         final DragController dragController = launcher.getDragController();
-        dragController.addDragListener(new DragController.DragListener() {
+        final DragController.DragListener iconVisibilityListener = new DragController.DragListener() {
             @Override
             public void onDragStart(DropTarget.DragObject dragObject, DragOptions options) {
                 v.setVisibility(INVISIBLE);
@@ -172,9 +172,16 @@ public class ItemLongClickListener {
                 v.setVisibility(VISIBLE);
                 dragController.removeDragListener(this);
             }
-        });
+        };
+        dragController.addDragListener(iconVisibilityListener);
 
         launcher.getWorkspace().beginDragShared(v, launcher.getAppsView(), new DragOptions());
+        if (!dragController.isDragging()) {
+            // The home screen lock makes beginDragShared() bail out without starting a drag, so
+            // onDragEnd() never fires. Without this the listener (and the view it holds) leaks,
+            // and the next real drag hides every icon a locked long-press ever touched.
+            dragController.removeDragListener(iconVisibilityListener);
+        }
         return false;
     }
 

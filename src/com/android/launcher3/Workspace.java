@@ -2005,6 +2005,12 @@ public class Workspace<T extends View & PageIndicator> extends PagedView<T>
         boolean lockHomeScreen = PreferenceCacheExtensionsKt.firstCached(mPreferenceManager2.getLockHomeScreen());
         if (lockHomeScreen) {
             child.setVisibility(View.VISIBLE);
+            // startDrag() recorded this view as the drag source before getting here; no drag will
+            // ever start, so nothing would clear it and later drops/layout passes would act on a
+            // stale drag.
+            if (mDragInfo != null && mDragInfo.cell == child) {
+                mDragInfo = null;
+            }
 
             if (dragOptions.preDragCondition != null) {
                 if (Flags.msdlFeedback()) {

@@ -950,6 +950,12 @@ public class Launcher extends StatefulActivity<LauncherState>
     public void onActivityResult(
             final int requestCode, final int resultCode, final Intent data) {
         if (requestCode == REQUEST_CONFIRM_HOME_SCREEN_UNLOCK) {
+            // Must be cleared here, not skipped by the early return below: QuickstepLauncher
+            // records every startActivityForResult() in mPendingActivityRequestCode and, on each
+            // deferred resume, "cancels" a pending request by starting ProxyActivityStarter. If
+            // the code stays set, that start pauses/resumes the launcher, which starts it again,
+            // in an endless relaunch loop that freezes the launcher until the process dies.
+            mPendingActivityRequestCode = -1;
             Runnable callback = mPendingHomeScreenUnlockCallback;
             mPendingHomeScreenUnlockCallback = null;
             if (resultCode == RESULT_OK && callback != null) {

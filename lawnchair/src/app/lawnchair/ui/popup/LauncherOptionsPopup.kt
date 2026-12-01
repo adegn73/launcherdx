@@ -144,6 +144,9 @@ object LauncherOptionsPopup {
             // whether "lock" is enabled/ordered in the user's popup menu, since it's the only
             // way out of the locked state.
             optionsList.getValue("lock").let { options.add(it) }
+            // Opening the launcher's own settings changes nothing on the home screen, and
+            // without this entry the settings are unreachable from here while locked.
+            optionsList.getValue("home_settings").let { options.add(it) }
         } else {
             optionOrder
                 .filter { it.isEnabled && it.identifier != "carousel" }

@@ -9,7 +9,16 @@ import android.view.View
 import android.view.ViewGroup.LayoutParams.MATCH_PARENT
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.ui.platform.ComposeView
+import androidx.compose.runtime.Recomposer
+import androidx.compose.ui.InternalComposeUiApi
+import androidx.compose.ui.platform.AndroidUiDispatcher
 import androidx.compose.ui.platform.ViewCompositionStrategy
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
+import androidx.lifecycle.setViewTreeLifecycleOwner
+import androidx.savedstate.setViewTreeSavedStateRegistryOwner
 import com.android.launcher3.AbstractFloatingView
 import com.android.launcher3.Launcher
 import com.android.launcher3.LauncherState
@@ -52,6 +61,7 @@ class DrivingModeOverlay(private val launcher: Launcher) {
         val oldView = composeView ?: return
         launcher.dragLayer.removeView(oldView)
         composeView = null
+        releaseRecomposer()
         attachComposeView()
         launcher.dragLayer.recreateControllers()
         bringLauncherToFront()
@@ -131,6 +141,28 @@ class DrivingModeOverlay(private val launcher: Launcher) {
         )
     }
 
+    private var recomposer: Recomposer? = null
+    private var recomposerScope: CoroutineScope? = null
+
+    @OptIn(InternalComposeUiApi::class)
+    private fun createRecomposer(): Recomposer {
+        releaseRecomposer()
+        val context = AndroidUiDispatcher.CurrentThread
+        val newRecomposer = Recomposer(context)
+        val scope = CoroutineScope(context)
+        scope.launch(start = CoroutineStart.UNDISPATCHED) { newRecomposer.runRecomposeAndApplyChanges() }
+        recomposer = newRecomposer
+        recomposerScope = scope
+        return newRecomposer
+    }
+
+    private fun releaseRecomposer() {
+        recomposer?.cancel()
+        recomposerScope?.cancel()
+        recomposer = null
+        recomposerScope = null
+    }
+
     private fun attachComposeView() {
         val view = ComposeView(launcher).apply {
             setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnDetachedFromWindow)
@@ -148,6 +180,17 @@ class DrivingModeOverlay(private val launcher: Launcher) {
         // set. Multiple dispatches during a rotation (a near-guarantee, not an edge case) drift
         // the margins, corrupting this view's bounds.
         val params = BaseDragLayer.LayoutParams(MATCH_PARENT, MATCH_PARENT).apply { ignoreInsets = true }
+        // Compose pauses its frame clock (animations, recomposition) whenever the lifecycle owner
+        // it finds above the view is below STARTED. After the activity is recreated the tree can
+        // resolve to a stale owner; observed result: the screen draws once and never updates.
+        // Pin the owner to this live activity so it can't.
+        view.setViewTreeLifecycleOwner(launcher)
+        (launcher as? androidx.savedstate.SavedStateRegistryOwner)?.let { view.setViewTreeSavedStateRegistryOwner(it) }
+        // Own recomposer instead of the launcher window's shared one. Diagnostics showed that after
+        // the activity is recreated in-process the window's recomposer stops delivering frames:
+        // the overlay draws once, then never recomposes, animates or updates (no heartbeat from a
+        // withFrameNanos loop), while ordinary views and other windows keep working.
+        view.setParentCompositionContext(createRecomposer())
         launcher.dragLayer.addView(view, params)
         composeView = view
     }
@@ -155,6 +198,7 @@ class DrivingModeOverlay(private val launcher: Launcher) {
     fun hide() {
         composeView?.let { launcher.dragLayer.removeView(it) }
         composeView = null
+        releaseRecomposer()
         launcher.workspace.visibility = View.VISIBLE
         launcher.hotseat.visibility = View.VISIBLE
         launcher.hotseat.alpha = 1f
