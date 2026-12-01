@@ -27,6 +27,8 @@ import android.graphics.Point
 import android.text.TextUtils
 import android.util.Log
 import android.util.LongSparseArray
+import app.lawnchair.data.iconoverride.LegacyShortcutIcons
+import app.lawnchair.data.iconoverride.LegacyShortcutKey
 import android.util.SparseArray
 import com.android.launcher3.Flags
 import com.android.launcher3.InvariantDeviceProfile
@@ -147,9 +149,13 @@ class WorkspaceItemProcessor(
 
         val info = c.loadSimpleWorkspaceItem()
 
+        // LauncherDX: apply a user-picked icon and/or hide the source-app badge for this shortcut
+        val legacyKey = LegacyShortcutKey.from(intent, c.user)
+        LegacyShortcutIcons.loadOverrideIcon(context, legacyKey, c.user)?.let { info.bitmap = it }
+
         // LC-Note: Show badge for legacy shortcut when possible
         val launchPackage = intent.component?.packageName ?: intent.`package`
-        if (!launchPackage.isNullOrEmpty()) {
+        if (!launchPackage.isNullOrEmpty() && !LegacyShortcutIcons.isBadgeHidden(context, legacyKey)) {
             info.bitmap = info.bitmap.withBadgeInfo(
                 iconCache.getShortcutInfoBadge(launchPackage, c.user)
             )

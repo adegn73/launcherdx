@@ -18,8 +18,10 @@ import kotlinx.coroutines.CoroutineName
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.plus
+import kotlinx.coroutines.runBlocking
 
 /**
  * Per-shortcut icon override repository — see [ShortcutIconOverride] for why
@@ -41,6 +43,20 @@ class ShortcutIconOverrideRepository @Inject constructor(
     private var _overridesMap = mapOf<ComponentKey, IconPickerItem>()
     val overridesMap get() = _overridesMap
 
+    /** True once the first snapshot from the database has been received into [overridesMap]. */
+    @Volatile
+    private var loaded = false
+
+    /**
+     * For callers that already run on a background thread and can't tolerate a stale answer
+     * (e.g. the workspace loader reading a legacy shortcut's icon): falls back to asking the
+     * database directly when the first snapshot hasn't arrived yet.
+     */
+    fun getOverrideBlocking(target: ComponentKey): IconPickerItem? {
+        if (loaded) return _overridesMap[target]
+        return runBlocking { dao.observeTarget(target).first() }?.iconPickerItem
+    }
+
     private val updateQueue = ConcurrentLinkedQueue<ComponentKey>()
 
     init {
@@ -53,6 +69,8 @@ class ShortcutIconOverrideRepository @Inject constructor(
                     )
                     val oldMap = _overridesMap
                     _overridesMap = newMap
+                    val isFirstSnapshot = !loaded
+                    loaded = true
                     // updateQueue only ever gets entries this process itself wrote via
                     // setOverride/deleteOverride - on a fresh start, overrides persisted from a
                     // previous session arrive here first, with nothing queued for them, and the
@@ -60,6 +78,10 @@ class ShortcutIconOverrideRepository @Inject constructor(
                     // emission lands at all. Diffing against the previous snapshot catches both
                     // that startup race and this emission's own writes.
                     (oldMap.keys + newMap.keys).forEach { key ->
+                        // Legacy shortcuts are read straight from the database by the workspace
+                        // loader (getOverrideBlocking), so the first snapshot never needs them
+                        // refreshed - doing so would reload the whole home screen on every start.
+                        if (isFirstSnapshot && LegacyShortcutKey.isLegacy(key)) return@forEach
                         if (oldMap[key] != newMap[key]) updateQueue.offer(key)
                     }
                     drainUpdateQueue()
@@ -90,11 +112,21 @@ class ShortcutIconOverrideRepository @Inject constructor(
     }
 
     private fun drainUpdateQueue() {
+        var needsLegacyReload = false
         while (updateQueue.isNotEmpty()) {
             val target = updateQueue.poll() ?: continue
+            if (LegacyShortcutKey.isLegacy(target)) {
+                needsLegacyReload = true
+                continue
+            }
             // onAppIconChanged is @WorkerThread (blocking ShortcutManager query) - this whole
             // repository otherwise runs on MainScope, so this needs its own IO dispatch.
             scope.launch(Dispatchers.IO) { refreshShortcutIcon(target) }
+        }
+        // Legacy shortcut icons are loaded from the workspace database rather than the icon
+        // cache, so there is no targeted refresh for them - reload the home screen once.
+        if (needsLegacyReload) {
+            scope.launch(Dispatchers.IO) { LauncherAppState.getInstance(context).model.reloadIfActive() }
         }
     }
 

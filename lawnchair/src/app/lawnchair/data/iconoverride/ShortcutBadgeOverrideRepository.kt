@@ -15,9 +15,11 @@ import kotlinx.coroutines.CoroutineName
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.plus
+import kotlinx.coroutines.runBlocking
 
 /** Tracks which pinned shortcuts have their work/clone-profile badge hidden — see [ShortcutBadgeOverride]. */
 @LauncherAppSingleton
@@ -32,6 +34,20 @@ class ShortcutBadgeOverrideRepository @Inject constructor(
     private var _hiddenBadges = setOf<ComponentKey>()
     val hiddenBadges get() = _hiddenBadges
 
+    /** True once the first snapshot from the database has been received into [hiddenBadges]. */
+    @Volatile
+    private var loaded = false
+
+    /**
+     * For callers that already run on a background thread and can't tolerate a stale answer
+     * (e.g. the workspace loader reading a legacy shortcut's badge): falls back to asking the
+     * database directly when the first snapshot hasn't arrived yet.
+     */
+    fun isHiddenBlocking(target: ComponentKey): Boolean {
+        if (loaded) return _hiddenBadges.contains(target)
+        return runBlocking { dao.observeTarget(target).first() } != null
+    }
+
     private val updateQueue = ConcurrentLinkedQueue<ComponentKey>()
 
     init {
@@ -41,13 +57,21 @@ class ShortcutBadgeOverrideRepository @Inject constructor(
                     val newHidden = overrides.map { it.target }.toSet()
                     val oldHidden = _hiddenBadges
                     _hiddenBadges = newHidden
+                    val isFirstSnapshot = !loaded
+                    loaded = true
                     // updateQueue only ever gets entries this process itself wrote via
                     // setHidden - on a fresh start, badges hidden in a previous session arrive
                     // here first, with nothing queued for them, and the icon cache can query
                     // (and cache the badged icon) before this first emission lands at all.
                     // Diffing against the previous snapshot catches both that startup race and
                     // this emission's own writes.
-                    ((oldHidden - newHidden) + (newHidden - oldHidden)).forEach { updateQueue.offer(it) }
+                    ((oldHidden - newHidden) + (newHidden - oldHidden)).forEach {
+                        // Legacy shortcuts are read straight from the database by the workspace
+                        // loader (isHiddenBlocking), so the first snapshot never needs them
+                        // refreshed - doing so would reload the whole home screen on every start.
+                        if (isFirstSnapshot && LegacyShortcutKey.isLegacy(it)) return@forEach
+                        updateQueue.offer(it)
+                    }
                     drainUpdateQueue()
                 }
         }
@@ -69,11 +93,21 @@ class ShortcutBadgeOverrideRepository @Inject constructor(
     }
 
     private fun drainUpdateQueue() {
+        var needsLegacyReload = false
         while (updateQueue.isNotEmpty()) {
             val target = updateQueue.poll() ?: continue
+            if (LegacyShortcutKey.isLegacy(target)) {
+                needsLegacyReload = true
+                continue
+            }
             // onAppIconChanged is @WorkerThread (blocking ShortcutManager query) - this whole
             // repository otherwise runs on MainScope, so this needs its own IO dispatch.
             scope.launch(Dispatchers.IO) { refreshShortcutIcon(target) }
+        }
+        // Legacy shortcut badges are applied while loading the workspace from its database
+        // rather than through the icon cache, so reload the home screen once.
+        if (needsLegacyReload) {
+            scope.launch(Dispatchers.IO) { LauncherAppState.getInstance(context).model.reloadIfActive() }
         }
     }
 

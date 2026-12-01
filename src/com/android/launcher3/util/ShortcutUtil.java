@@ -28,7 +28,7 @@ public class ShortcutUtil {
      * Returns true when we should show shortcut menu for the item.
      */
     public static boolean supportsShortcuts(ItemInfo info) {
-        return isActive(info) && (isApp(info) || isPinnedShortcut(info));
+        return isActive(info) && (isApp(info) || isPinnedShortcut(info) || isLegacyShortcut(info));
     }
 
     /**
@@ -62,6 +62,13 @@ public class ShortcutUtil {
 
     private static boolean isApp(ItemInfo info) {
         return info.itemType == LauncherSettings.Favorites.ITEM_TYPE_APPLICATION;
+    }
+
+    // LauncherDX: legacy (intent-based) shortcuts get the long-press popup too, so they can be
+    // customized (icon override, hiding the source-app badge) like pinned shortcuts.
+    private static boolean isLegacyShortcut(ItemInfo info) {
+        return info.itemType == LauncherSettings.Favorites.ITEM_TYPE_SHORTCUT
+                && info instanceof WorkspaceItemInfo;
     }
 
     private static boolean isPinnedShortcut(ItemInfo info) {
