@@ -86,16 +86,6 @@ public abstract class PagedView<T extends View & PageIndicator> extends ViewGrou
 
     private static final float MAX_SCROLL_PROGRESS = 1.0f;
 
-    /**
-     * Whether swiping past the last page wraps to the first page (and vice versa). Defaults to
-     * the workspace's own infinite-scrolling preference; subclasses with their own independent
-     * paging (e.g. a paged app drawer) can override this to consult a different preference,
-     * while reusing this same wraparound mechanism.
-     */
-    protected boolean isInfiniteScrollEnabled() {
-        return prefs.getInfiniteScrolling().get();
-    }
-
     private boolean mFreeScroll = false;
 
     private int mFlingThresholdVelocity;

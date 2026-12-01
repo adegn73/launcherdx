@@ -34,7 +34,7 @@ class AllAppsPagedGridView @JvmOverloads constructor(
     /** Fires on every scroll change (drag or fling) with a 0..1 progress across all pages. */
     var onScrollProgressChanged: ((Float) -> Unit)? = null
 
-    override fun isInfiniteScrollEnabled(): Boolean = prefs2.drawerInfiniteSwipe.firstCached()
+    override fun canWrapPastEnd(maxEnd: Boolean): Boolean = prefs2.drawerInfiniteSwipe.firstCached()
 
     override fun onScrollChanged(l: Int, t: Int, oldl: Int, oldt: Int) {
         super.onScrollChanged(l, t, oldl, oldt)
