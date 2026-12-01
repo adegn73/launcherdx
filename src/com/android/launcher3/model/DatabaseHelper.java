@@ -47,6 +47,7 @@ import com.android.launcher3.pm.UserCache;
 import com.android.launcher3.provider.LauncherDbUtils;
 import com.android.launcher3.provider.LauncherDbUtils.SQLiteTransaction;
 import com.android.launcher3.util.IntArray;
+import com.android.launcher3.util.TolerantIntentParser;
 import com.android.launcher3.util.IntSet;
 import com.android.launcher3.util.NoLocaleSQLiteHelper;
 import com.android.launcher3.util.PackageManagerHelper;
@@ -384,7 +385,7 @@ public class DatabaseHelper extends NoLocaleSQLiteHelper implements
                 String intentDescription = c.getString(intentIndex);
                 Intent intent;
                 try {
-                    intent = Intent.parseUri(intentDescription, 0);
+                    intent = TolerantIntentParser.parseUri(intentDescription, 0);
                 } catch (URISyntaxException e) {
                     Log.e(TAG, "Unable to parse intent", e);
                     continue;

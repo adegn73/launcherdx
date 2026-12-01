@@ -73,6 +73,7 @@ import com.android.launcher3.model.data.WorkspaceItemInfo;
 import com.android.launcher3.pm.UserCache;
 import com.android.launcher3.provider.LauncherDbUtils.SQLiteTransaction;
 import com.android.launcher3.util.ApiWrapper;
+import com.android.launcher3.util.TolerantIntentParser;
 import com.android.launcher3.util.ContentWriter;
 import com.android.launcher3.util.IntArray;
 import com.android.launcher3.util.LogConfig;
@@ -613,7 +614,7 @@ public class RestoreDbTask {
             final int idIndex = c.getColumnIndexOrThrow(Favorites._ID);
             final int intentIndex = c.getColumnIndexOrThrow(Favorites.INTENT);
             while (c.moveToNext()) {
-                LauncherActivityInfo override = activityOverrides.get(Intent.parseUri(
+                LauncherActivityInfo override = activityOverrides.get(TolerantIntentParser.parseUri(
                         c.getString(intentIndex), 0).getComponent().getPackageName());
                 if (override != null) {
                     ContentValues values = new ContentValues();

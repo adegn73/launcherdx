@@ -30,6 +30,7 @@ import com.android.launcher3.LauncherSettings.Favorites.SPANX
 import com.android.launcher3.LauncherSettings.Favorites.SPANY
 import com.android.launcher3.model.data.ItemInfo
 import com.android.launcher3.util.ContentWriter
+import com.android.launcher3.util.TolerantIntentParser
 import java.util.Objects
 
 class DbEntry : ItemInfo(), Comparable<DbEntry> {
@@ -99,7 +100,7 @@ class DbEntry : ItemInfo(), Comparable<DbEntry> {
             ITEM_TYPE_APPLICATION -> {
                 val intentStr = mIntent?.let { cleanIntentString(it) }
                 try {
-                    val i = Intent.parseUri(intentStr, 0)
+                    val i = TolerantIntentParser.parseUri(intentStr, 0)
                     return Objects.requireNonNull(i.component).toString()
                 } catch (e: Exception) {
                     return intentStr
@@ -127,7 +128,7 @@ class DbEntry : ItemInfo(), Comparable<DbEntry> {
      */
     private fun cleanIntentString(intentStr: String): String {
         try {
-            return Intent.parseUri(intentStr, 0).apply { sourceBounds = null }.toURI()
+            return TolerantIntentParser.parseUri(intentStr, 0).apply { sourceBounds = null }.toURI()
         } catch (e: Exception) {
             Log.e(TAG, "Unable to parse Intent string: $intentStr", e)
             return intentStr
