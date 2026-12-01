@@ -1,7 +1,6 @@
 package app.lawnchair.ui.preferences.destinations
 
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
@@ -80,14 +79,14 @@ fun QuickstepPreferences(
         PreferenceGroup(heading = stringResource(id = R.string.general_label)) {
             SwitchPreference(
                 adapter = prefs.recentsTranslucentBackground.getAdapter(),
-                label = stringResource(id = R.string.translucent_background),
+                label = stringResource(id = R.string.custom_translucent_background_alpha_label),
             )
             ExpandAndShrink(visible = recentsTranslucentBackground) {
                 SliderPreference(
                     adapter = prefs.recentsTranslucentBackgroundAlpha.getAdapter(),
                     label = stringResource(id = R.string.translucent_background_alpha),
                     step = 0.05f,
-                    valueRange = 0f..0.95f,
+                    valueRange = 0f..1f,
                     showAsPercentage = true,
                 )
             }
@@ -131,7 +130,6 @@ fun QuickstepPreferences(
     }
 }
 
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @PreviewLawnchair
 @Composable
 private fun QuickSwitchIgnoredWarning(
