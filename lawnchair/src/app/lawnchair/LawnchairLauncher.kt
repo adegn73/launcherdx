@@ -433,6 +433,24 @@ class LawnchairLauncher : QuickstepLauncher() {
             }
         }
 
+        // Tapping LauncherDX's own icon in the app drawer starts this very activity (it carries the
+        // LAUNCHER category), which only ever closed the drawer. The Home button/gesture sends
+        // MAIN + HOME instead, so the two are distinguishable: open the settings for the former.
+        // Only here, not in onCreate: onCreate also runs again on every recreate with the
+        // original intent and would reopen settings each time. Falls through so the drawer still
+        // closes exactly as before.
+        if (intent != null &&
+            intent.action == Intent.ACTION_MAIN &&
+            intent.hasCategory(Intent.CATEGORY_LAUNCHER) &&
+            !intent.hasCategory(Intent.CATEGORY_HOME)
+        ) {
+            startActivity(
+                Intent(Intent.ACTION_APPLICATION_PREFERENCES)
+                    .setPackage(packageName)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK),
+            )
+        }
+
         // The Home button/gesture re-delivers here as ACTION_MAIN since it's the same activity -
         // while driving mode is up, reset its grid instead of letting Launcher3's own handling
         // below open search (or move the hidden workspace to its default page).

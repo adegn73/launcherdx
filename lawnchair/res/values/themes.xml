@@ -5,6 +5,11 @@
         <!-- Let the activity handle icon colors -->
         <item name="android:windowLightStatusBar">false</item>
         <item name="android:windowLightNavigationBar" tools:ignore="NewApi">false</item>
+        <!-- The settings open in their own task, so Android 12+ shows its system splash first: the
+             app icon, full screen, for a moment. Blank it out and match the page background so
+             the window just appears. -->
+        <item name="android:windowSplashScreenBackground" tools:ignore="NewApi">@color/white_50</item>
+        <item name="android:windowSplashScreenAnimatedIcon" tools:ignore="NewApi">@android:color/transparent</item>
     </style>
 
     <style name="Base.Theme.Lawnchair" parent="Base.Theme.MaterialThemeBuilder">

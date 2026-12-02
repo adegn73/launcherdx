@@ -43,20 +43,8 @@ class AboutViewModel(
                     BuildConfig.VERSION_NAME
                 },
                 commitHash = BuildConfig.COMMIT_HASH,
-                coreTeam = team,
-                supportAndPr = supportAndPr,
                 topLinks = topLinks,
-                bottomLinks = bottomLinks,
             )
-        }
-
-        viewModelScope.launch(Dispatchers.Default) {
-            val activeContributors = fetchActiveContributors()
-            val updatedCoreTeam = uiState.value.coreTeam.map { member ->
-                val status = if (member.githubUsername != null && activeContributors.contains(member.githubUsername.lowercase())) ContributorStatus.Active else ContributorStatus.Idle
-                member.copy(status = status)
-            }
-            uiState.update { it.copy(coreTeam = updatedCoreTeam) }
         }
 
         // Check if the build variant is Nightly
@@ -184,31 +172,13 @@ class AboutViewModel(
             ),
         )
 
+        // Only this app's own repository; the other links (news, support, translate, donate) all
+        // belonged to Lawnchair.
         private val topLinks = listOf(
-            Link(
-                iconResId = R.drawable.ic_new_releases,
-                labelResId = R.string.news,
-                url = "https://t.me/lawnchairci",
-            ),
-            Link(
-                iconResId = R.drawable.ic_help,
-                labelResId = R.string.support,
-                url = "https://lawnchair.app/support",
-            ),
             Link(
                 iconResId = R.drawable.ic_github,
                 labelResId = R.string.github,
-                url = "https://github.com/LawnchairLauncher/lawnchair",
-            ),
-            Link(
-                iconResId = R.drawable.ic_translate,
-                labelResId = R.string.translate,
-                url = "https://lawnchair.crowdin.com/lawnchair",
-            ),
-            Link(
-                iconResId = R.drawable.ic_open_collective,
-                labelResId = R.string.donate,
-                url = "https://opencollective.com/lawnchair",
+                url = "https://github.com/adegn73/launcherdx",
             ),
         )
 
