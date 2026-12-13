@@ -1,5 +1,6 @@
 package app.lawnchair.views
 
+import android.app.AlertDialog
 import android.content.Context
 import android.util.AttributeSet
 import android.view.LayoutInflater
@@ -182,6 +183,39 @@ class EditModePageStrip @JvmOverloads constructor(
         return true
     }
 
+    /** Asks for confirmation (unless the page is empty) and then deletes the page. */
+    private fun confirmDeleteGroup(position: Int) {
+        val ws = workspace ?: return
+        if (!ws.canDeleteReorderablePageGroup(position)) {
+            return
+        }
+        val counts = ws.getReorderablePageGroupContents(position)
+        val (icons, folders, folderApps, widgets) = counts.toList()
+        if (icons + folders + widgets == 0) {
+            deleteGroup(position)
+            return
+        }
+        val parts = buildList {
+            if (icons > 0) add(resources.getQuantityString(R.plurals.edit_mode_page_delete_icons, icons, icons))
+            if (folders > 0) add(resources.getQuantityString(R.plurals.edit_mode_page_delete_folders, folders, folders, folderApps))
+            if (widgets > 0) add(resources.getQuantityString(R.plurals.edit_mode_page_delete_widgets, widgets, widgets))
+        }
+        AlertDialog.Builder(context)
+            .setTitle(resources.getString(R.string.edit_mode_page_delete_title, position + 1))
+            .setMessage(resources.getString(R.string.edit_mode_page_delete_message, parts.joinToString(", ")))
+            .setNegativeButton(R.string.edit_mode_page_delete_cancel, null)
+            .setPositiveButton(R.string.edit_mode_page_delete_confirm) { _, _ -> deleteGroup(position) }
+            .show()
+    }
+
+    private fun deleteGroup(position: Int) {
+        val ws = workspace ?: return
+        if (ws.deleteReorderablePageGroup(position)) {
+            dismissEducationTip()
+            refreshItems()
+        }
+    }
+
     private fun resetDragView(view: View) {
         view.animate()
             .scaleX(1f)
@@ -297,6 +331,14 @@ class EditModePageStrip @JvmOverloads constructor(
                     setHomeGroup(index)
                 }
             }
+            val canDelete = workspace?.canDeleteReorderablePageGroup(position) == true
+            holder.deleteButton.visibility = if (canDelete) VISIBLE else GONE
+            holder.deleteButton.setOnClickListener {
+                val index = holder.bindingAdapterPosition
+                if (index != NO_POSITION) {
+                    confirmDeleteGroup(index)
+                }
+            }
             holder.itemView.setOnClickListener {
                 val ws = workspace ?: return@setOnClickListener
                 val starts = ws.reorderablePageGroupStarts
@@ -313,6 +355,7 @@ class EditModePageStrip @JvmOverloads constructor(
     private class PageStripViewHolder(itemView: View) : ViewHolder(itemView) {
         val title: TextView = itemView.findViewById(R.id.page_strip_title)
         val homeButton: ImageButton = itemView.findViewById(R.id.page_strip_home_button)
+        val deleteButton: ImageButton = itemView.findViewById(R.id.page_strip_delete_button)
     }
 
     private data class PageItem(

@@ -107,7 +107,9 @@ import com.android.launcher3.logger.LauncherAtom;
 import com.android.launcher3.logging.InstanceId;
 import com.android.launcher3.logging.StatsLogManager;
 import com.android.launcher3.logging.StatsLogManager.LauncherEvent;
+import com.android.launcher3.model.ModelWriter;
 import com.android.launcher3.model.data.AppPairInfo;
+import com.android.launcher3.model.data.CollectionInfo;
 import com.android.launcher3.model.data.FolderInfo;
 import com.android.launcher3.model.data.ItemInfo;
 import com.android.launcher3.model.data.LauncherAppWidgetInfo;
@@ -3561,6 +3563,129 @@ public class Workspace<T extends View & PageIndicator> extends PagedView<T>
             currentGroup += direction;
             fromPage += direction * getPanelCount();
         }
+        return true;
+    }
+
+    /** Items placed directly on the given screen (not the contents of folders). */
+    private ArrayList<ItemInfo> getItemsOnScreen(int screenId) {
+        ArrayList<ItemInfo> items = new ArrayList<>();
+        CellLayout layout = mWorkspaceScreens.get(screenId);
+        if (layout == null) {
+            return items;
+        }
+        ShortcutAndWidgetContainer container = layout.getShortcutsAndWidgets();
+        for (int i = 0; i < container.getChildCount(); i++) {
+            Object tag = container.getChildAt(i).getTag();
+            if (tag instanceof ItemInfo) {
+                items.add((ItemInfo) tag);
+            }
+        }
+        return items;
+    }
+
+    /**
+     * Describes what deleting a page (group of pages, on a foldable) would remove.
+     *
+     * @return {icons, folders, apps inside folders, widgets}
+     */
+    public int[] getReorderablePageGroupContents(int groupIndex) {
+        int[] counts = new int[4];
+        IntArray starts = getReorderablePageGroupStarts();
+        if (groupIndex < 0 || groupIndex >= starts.size()) {
+            return counts;
+        }
+        for (int i = 0; i < getPanelCount(); i++) {
+            int index = starts.get(groupIndex) + i;
+            if (index >= mScreenOrder.size()) {
+                break;
+            }
+            for (ItemInfo item : getItemsOnScreen(mScreenOrder.get(index))) {
+                if (item instanceof LauncherAppWidgetInfo) {
+                    counts[3]++;
+                } else if (item instanceof CollectionInfo) {
+                    counts[1]++;
+                    counts[2] += ((CollectionInfo) item).getContents().size();
+                } else {
+                    counts[0]++;
+                }
+            }
+        }
+        return counts;
+    }
+
+    /** Whether the user may delete this page: not the last one and the home screen is not locked. */
+    public boolean canDeleteReorderablePageGroup(int groupIndex) {
+        return getReorderablePageGroupStarts().size() > 1
+                && !PreferenceCacheExtensionsKt.firstCached(mPreferenceManager2.getLockHomeScreen())
+                && !mLauncher.isWorkspaceLocked();
+    }
+
+    /**
+     * Deletes a whole page together with every icon, folder (and its apps) and widget on it.
+     * Widget ids are released. Every deletion is written to the {@link RemovalJournal}.
+     * The default home page follows the page it pointed at, or moves to a neighbour when it was
+     * the deleted one.
+     */
+    public boolean deleteReorderablePageGroup(int groupIndex) {
+        IntArray starts = getReorderablePageGroupStarts();
+        if (!canDeleteReorderablePageGroup(groupIndex)
+                || groupIndex < 0 || groupIndex >= starts.size()) {
+            return false;
+        }
+        int panelCount = getPanelCount();
+        int start = starts.get(groupIndex);
+        int defaultScreenId = getScreenIdForPageIndex(getDefaultPage());
+
+        IntArray screenIds = new IntArray();
+        for (int i = 0; i < panelCount && start + i < mScreenOrder.size(); i++) {
+            screenIds.add(mScreenOrder.get(start + i));
+        }
+
+        ModelWriter writer = mLauncher.getModelWriter();
+        for (int s = 0; s < screenIds.size(); s++) {
+            int screenId = screenIds.get(s);
+            ArrayList<ItemInfo> items = getItemsOnScreen(screenId);
+            RemovalJournal.record(mLauncher, "user deleted page: screenId=" + screenId
+                    + " pageNumber=" + (start + s + 1) + " items=" + items.size());
+            for (ItemInfo item : items) {
+                if (item instanceof LauncherAppWidgetInfo) {
+                    writer.deleteWidgetInfo((LauncherAppWidgetInfo) item,
+                            mLauncher.getAppWidgetHolder(), "user deleted page");
+                } else if (item instanceof CollectionInfo) {
+                    RemovalJournal.record(mLauncher, "db delete: folder id=" + item.id
+                            + " contents=" + ((CollectionInfo) item).getContents().size()
+                            + " reason=[user deleted page]");
+                    writer.deleteCollectionAndContentsFromDatabase((CollectionInfo) item);
+                } else {
+                    writer.deleteItemFromDatabase(item, "user deleted page");
+                }
+            }
+        }
+
+        for (int s = 0; s < screenIds.size(); s++) {
+            int screenId = screenIds.get(s);
+            CellLayout layout = mWorkspaceScreens.get(screenId);
+            if (layout != null) {
+                removeView(layout);
+            }
+            mWorkspaceScreens.remove(screenId);
+            mScreenOrder.removeValue(screenId);
+        }
+
+        int lastRealPage = Math.max(0, mScreenOrder.size() - 1);
+        int newDefault = mScreenOrder.indexOf(defaultScreenId);
+        if (newDefault < 0) {
+            newDefault = Math.min(start, lastRealPage);
+        }
+        if (newDefault != getDefaultPage()) {
+            setDefaultPage(newDefault);
+        }
+        persistCurrentScreenOrderSync();
+        updatePageScrollValues();
+        updateAccessibilityViewPageDescription();
+        int destination = Math.min(start, lastRealPage);
+        setCurrentPage(destination, destination);
+        showPageIndicatorAtCurrentScroll();
         return true;
     }
 

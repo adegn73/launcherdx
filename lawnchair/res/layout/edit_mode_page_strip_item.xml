@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
-    android:layout_width="112dp"
+    android:layout_width="152dp"
     android:layout_height="72dp"
     android:layout_marginStart="6dp"
     android:layout_marginEnd="6dp"
@@ -32,5 +32,17 @@
         android:padding="10dp"
         android:src="@drawable/ic_home_pin"
         android:tint="@color/edit_mode_page_strip_home_tint" />
+
+    <ImageButton
+        android:id="@+id/page_strip_delete_button"
+        android:layout_width="48dp"
+        android:layout_height="48dp"
+        android:minWidth="48dp"
+        android:minHeight="48dp"
+        android:background="@android:color/transparent"
+        android:contentDescription="@string/edit_mode_page_strip_delete"
+        android:padding="10dp"
+        android:src="@drawable/ic_delete_page"
+        android:tint="?android:attr/textColorSecondary" />
 
 </LinearLayout>

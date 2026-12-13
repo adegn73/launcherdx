@@ -821,6 +821,23 @@
     <string name="edit_mode_page_strip_default">Default</string>
     <string name="edit_mode_page_strip_page">Page %1$d</string>
     <string name="edit_mode_page_strip_set_home">Set as home page</string>
+    <string name="edit_mode_page_strip_delete">Delete page</string>
+    <string name="edit_mode_page_delete_title">Delete page %1$d?</string>
+    <string name="edit_mode_page_delete_message">This will permanently remove everything on the page: %1$s. It cannot be undone.</string>
+    <string name="edit_mode_page_delete_confirm">Delete</string>
+    <string name="edit_mode_page_delete_cancel">Cancel</string>
+    <plurals name="edit_mode_page_delete_icons">
+        <item quantity="one">%1$d icon</item>
+        <item quantity="other">%1$d icons</item>
+    </plurals>
+    <plurals name="edit_mode_page_delete_folders">
+        <item quantity="one">%1$d folder (with %2$d apps)</item>
+        <item quantity="other">%1$d folders (with %2$d apps)</item>
+    </plurals>
+    <plurals name="edit_mode_page_delete_widgets">
+        <item quantity="one">%1$d widget</item>
+        <item quantity="other">%1$d widgets</item>
+    </plurals>
     <string name="edit_mode_page_strip_home_selected">Default home page</string>
     <string name="edit_mode_page_strip_tip">Drag pages to reorder. Tap the home icon to set your default page.</string>
 
