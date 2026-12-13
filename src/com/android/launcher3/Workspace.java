@@ -152,7 +152,7 @@ import java.util.function.Predicate;
 import java.util.stream.Collectors;
 
 import app.lawnchair.hotseat.HotseatPagedView;
-import app.lawnchair.views.EditModePageStrip;
+import app.lawnchair.views.EditModePageDropBar;
 import app.lawnchair.gestures.PanToMoveController;
 import app.lawnchair.preferences2.PreferenceCacheExtensionsKt;
 import static app.lawnchair.util.LawnchairUtilsKt.toBitmap;
@@ -3575,6 +3575,9 @@ public class Workspace<T extends View & PageIndicator> extends PagedView<T>
     private float mPageDragStep;
     private float mPageDragPrevScaleX = 1f;
     private float mPageDragPrevScaleY = 1f;
+    private float mPageDragPrevAlpha = 1f;
+    private float mPageDragStartRawY;
+    private EditModePageDropBar.Target mPageDragHover = EditModePageDropBar.Target.NONE;
 
     public boolean isDraggingPage() {
         return mPageDragView != null;
@@ -3586,7 +3589,7 @@ public class Workspace<T extends View & PageIndicator> extends PagedView<T>
      *
      * @return true if a page drag has started
      */
-    public boolean startPageDrag(float x) {
+    public boolean startPageDrag(float x, float rawY) {
         if (mPageDragView != null || !mLauncher.isInState(EDIT_MODE) || getPanelCount() != 1
                 || isPageInTransition() || getChildCount() < 2) {
             return false;
@@ -3618,25 +3621,51 @@ public class Workspace<T extends View & PageIndicator> extends PagedView<T>
         mPageDragView = (CellLayout) getChildAt(page);
         mPageDragIndex = page;
         mPageDragStartX = x;
+        mPageDragStartRawY = rawY;
         mPageDragShift = 0;
+        mPageDragHover = EditModePageDropBar.Target.NONE;
         mPageDragPrevScaleX = mPageDragView.getScaleX();
         mPageDragPrevScaleY = mPageDragView.getScaleY();
+        mPageDragPrevAlpha = mPageDragView.getAlpha();
         mPageDragView.animate().cancel();
         mPageDragView.setTranslationZ(24f);
         mPageDragView.animate().scaleX(mPageDragPrevScaleX * 1.04f)
                 .scaleY(mPageDragPrevScaleY * 1.04f).setDuration(120).start();
+        EditModePageDropBar dropBar = mLauncher.getEditModePageDropBar();
+        if (dropBar != null) {
+            dropBar.showForPageDrag(canDeleteReorderablePageGroup(page));
+        }
         performHapticFeedback(HapticFeedbackConstants.LONG_PRESS,
                 HapticFeedbackConstants.FLAG_IGNORE_VIEW_SETTING);
         return true;
     }
 
-    /** Moves the dragged page with the finger and swaps it past neighbours it crosses. */
-    public void onPageDragMove(float x) {
+    /**
+     * Moves the dragged page with the finger. Sideways movement swaps it past the neighbours it
+     * crosses; over a drop target at the bottom ("Default" / "Delete") swapping is paused.
+     */
+    public void onPageDragMove(float x, float rawX, float rawY) {
         if (mPageDragView == null) {
             return;
         }
+        EditModePageDropBar dropBar = mLauncher.getEditModePageDropBar();
+        EditModePageDropBar.Target hover = dropBar != null
+                ? dropBar.targetAt(rawX, rawY) : EditModePageDropBar.Target.NONE;
+        if (hover != mPageDragHover) {
+            mPageDragHover = hover;
+            if (dropBar != null) {
+                dropBar.setHover(hover);
+            }
+            mPageDragView.setAlpha(hover == EditModePageDropBar.Target.NONE
+                    ? mPageDragPrevAlpha : mPageDragPrevAlpha * 0.6f);
+            if (hover != EditModePageDropBar.Target.NONE) {
+                performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK,
+                        HapticFeedbackConstants.FLAG_IGNORE_VIEW_SETTING);
+            }
+        }
+        mPageDragView.setTranslationY(Math.max(0f, rawY - mPageDragStartRawY));
         float tx = x - mPageDragStartX - mPageDragShift;
-        while (true) {
+        while (hover == EditModePageDropBar.Target.NONE) {
             float ratio = tx / mPageDragStep;
             int dir = ratio > 0.5f ? 1 : (ratio < -0.5f ? -1 : 0);
             if (dir == 0) {
@@ -3648,10 +3677,6 @@ public class Workspace<T extends View & PageIndicator> extends PagedView<T>
                 tx = x - mPageDragStartX - mPageDragShift;
                 performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK,
                         HapticFeedbackConstants.FLAG_IGNORE_VIEW_SETTING);
-                EditModePageStrip strip = mLauncher.getEditModePageStrip();
-                if (strip != null) {
-                    strip.refreshItems();
-                }
             } else {
                 // Nothing to swap with (first/last page): stop at the edge.
                 tx = dir * 0.5f * mPageDragStep;
@@ -3661,18 +3686,35 @@ public class Workspace<T extends View & PageIndicator> extends PagedView<T>
         mPageDragView.setTranslationX(tx);
     }
 
-    /** Drops the dragged page into its slot. */
-    public void endPageDrag() {
+    /**
+     * Drops the dragged page into its slot, or onto a drop target: "Default" makes it the default
+     * home page, "Delete" asks for confirmation and then removes it.
+     */
+    public void endPageDrag(float rawX, float rawY, boolean cancelled) {
         CellLayout view = mPageDragView;
         if (view == null) {
             return;
         }
+        int pageIndex = mPageDragIndex;
+        EditModePageDropBar dropBar = mLauncher.getEditModePageDropBar();
+        EditModePageDropBar.Target target = (cancelled || dropBar == null)
+                ? EditModePageDropBar.Target.NONE : dropBar.targetAt(rawX, rawY);
         mPageDragView = null;
         mPageDragIndex = -1;
-        view.animate().translationX(0f).scaleX(mPageDragPrevScaleX).scaleY(mPageDragPrevScaleY)
+        mPageDragHover = EditModePageDropBar.Target.NONE;
+        if (dropBar != null) {
+            dropBar.hideAfterPageDrag();
+        }
+        view.animate().translationX(0f).translationY(0f).alpha(mPageDragPrevAlpha)
+                .scaleX(mPageDragPrevScaleX).scaleY(mPageDragPrevScaleY)
                 .setDuration(150)
                 .withEndAction(() -> view.setTranslationZ(0f))
                 .start();
+        if (target == EditModePageDropBar.Target.DEFAULT) {
+            setDefaultPageForReorderableGroup(pageIndex);
+        } else if (target == EditModePageDropBar.Target.DELETE) {
+            dropBar.confirmDeletePage(this, pageIndex);
+        }
     }
 
     /** Items placed directly on the given screen (not the contents of folders). */

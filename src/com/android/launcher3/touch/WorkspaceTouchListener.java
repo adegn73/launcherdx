@@ -109,9 +109,9 @@ public class WorkspaceTouchListener extends GestureDetector.SimpleOnGestureListe
         if (mWorkspace.isDraggingPage()) {
             // LauncherDX: a page is being dragged in edit mode; it owns the touch stream.
             if (action == ACTION_MOVE) {
-                mWorkspace.onPageDragMove(ev.getX());
+                mWorkspace.onPageDragMove(ev.getX(), ev.getRawX(), ev.getRawY());
             } else if (action == ACTION_UP || action == ACTION_CANCEL) {
-                mWorkspace.endPageDrag();
+                mWorkspace.endPageDrag(ev.getRawX(), ev.getRawY(), action == ACTION_CANCEL);
             }
             return true;
         }
@@ -255,7 +255,7 @@ public class WorkspaceTouchListener extends GestureDetector.SimpleOnGestureListe
     /** Long press on an empty part of a page in edit mode lifts that page for reordering. */
     private void startPageDragFromLongPress(MotionEvent event) {
         if (AbstractFloatingView.getTopOpenView(mLauncher) != null
-                || !mWorkspace.startPageDrag(event.getX())) {
+                || !mWorkspace.startPageDrag(event.getX(), event.getRawY())) {
             return;
         }
         // Stop the workspace's own swipe/tap handling for this touch.

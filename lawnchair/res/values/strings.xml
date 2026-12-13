@@ -839,7 +839,7 @@
         <item quantity="other">%1$d widgets</item>
     </plurals>
     <string name="edit_mode_page_strip_home_selected">Default home page</string>
-    <string name="edit_mode_page_strip_tip">Press and hold a page, then drag it to reorder. Tap the home icon to set your default page.</string>
+    <string name="edit_mode_page_strip_tip">Press and hold a page, then drag it sideways to reorder. Drop it on Default or Delete at the bottom.</string>
 
     <string name="popup_menu">Pop-up menu</string>
     <string name="popup_menu_items">Pop-up menu items</string>

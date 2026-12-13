@@ -622,7 +622,7 @@
     <string name="edit_mode_page_strip_page">Page %1$d</string>
     <string name="edit_mode_page_strip_set_home">Set as home page</string>
     <string name="edit_mode_page_strip_home_selected">Default home page</string>
-    <string name="edit_mode_page_strip_tip">Press and hold a page, then drag it to reorder. Tap the home icon to set your default page.</string>
+    <string name="edit_mode_page_strip_tip">Press and hold a page, then drag it sideways to reorder. Drop it on Default or Delete at the bottom.</string>
     <string name="popup_menu">Pop-up menu</string>
     <string name="popup_menu_items">Pop-up menu items</string>
     <string name="edit_menu_items">Edit pop-up menu items</string>
