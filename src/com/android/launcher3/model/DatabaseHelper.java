@@ -46,6 +46,7 @@ import com.android.launcher3.logging.FileLog;
 import com.android.launcher3.pm.UserCache;
 import com.android.launcher3.provider.LauncherDbUtils;
 import com.android.launcher3.provider.LauncherDbUtils.SQLiteTransaction;
+import com.android.launcher3.util.RemovalJournal;
 import com.android.launcher3.util.IntArray;
 import com.android.launcher3.util.TolerantIntentParser;
 import com.android.launcher3.util.IntSet;
@@ -257,6 +258,7 @@ public class DatabaseHelper extends NoLocaleSQLiteHelper implements
             }
             case 29: {
                 // Remove widget panel related leftover workspace items
+                RemovalJournal.record(mContext, "db upgrade: removing widget panel leftovers");
                 db.delete(Favorites.TABLE_NAME, Utilities.createDbSelectionQuery(
                         Favorites.SCREEN, IntArray.wrap(-777, -778)), null);
             }
@@ -265,6 +267,7 @@ public class DatabaseHelper extends NoLocaleSQLiteHelper implements
                 if (PreferenceCacheExtensionsKt.firstCached(prefs.getEnableSmartspace())) {
                     // Clean up first row in screen 0 as it might contain junk data.
                     Log.d(TAG, "Cleaning up first row");
+                    RemovalJournal.record(mContext, "db upgrade: clearing first row of screen 0");
                     db.delete(Favorites.TABLE_NAME,
                             String.format(Locale.ENGLISH,
                                     "%1$s = %2$d AND %3$s = %4$d AND %5$s = %6$d",

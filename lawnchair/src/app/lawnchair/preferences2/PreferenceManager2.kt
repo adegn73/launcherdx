@@ -31,7 +31,6 @@ import androidx.datastore.preferences.preferencesDataStore
 import app.lawnchair.data.Converters
 import app.lawnchair.font.FontCache
 import app.lawnchair.gestures.config.GestureHandlerConfig
-import app.lawnchair.gestures.handlers.SleepMode
 import app.lawnchair.gestures.type.GestureType
 import app.lawnchair.allapps.DrawerStyle
 import app.lawnchair.allapps.OneDrawer
@@ -921,14 +920,9 @@ class PreferenceManager2 @Inject constructor(
 
     val doubleTapGestureHandler = serializablePreference<GestureHandlerConfig>(
         key = stringPreferencesKey("double_tap_gesture_handler"),
-        defaultValue = GestureHandlerConfig.Sleep,
-    )
-
-    val sleepMode = preference(
-        key = stringPreferencesKey(name = "sleep_mode"),
-        defaultValue = SleepMode.AUTO,
-        parse = { SleepMode.fromString(it) ?: SleepMode.AUTO },
-        save = { it.toString() },
+        // A saved "sleep" gesture no longer parses (the gesture was removed along with its device
+        // admin) and falls back to this default.
+        defaultValue = GestureHandlerConfig.NoOp,
     )
 
     val swipeUpGestureHandler = serializablePreference<GestureHandlerConfig>(

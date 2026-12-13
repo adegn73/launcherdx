@@ -390,6 +390,8 @@ public class GridSizeMigrationDBController {
     }
 
     static void removeEntryFromDb(SQLiteDatabase db, String tableName, IntArray entryIds) {
+        com.android.launcher3.util.RemovalJournal.record("grid migration: removing entries from "
+                + tableName + " ids=" + entryIds);
         db.delete(tableName,
                 Utilities.createDbSelectionQuery(LauncherSettings.Favorites._ID, entryIds), null);
     }

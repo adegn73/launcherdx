@@ -57,6 +57,7 @@ import com.android.launcher3.backuprestore.LauncherRestoreEventLogger.RestoreErr
 import com.android.launcher3.dagger.ApplicationContext;
 import com.android.launcher3.icons.IconCache;
 import com.android.launcher3.logging.FileLog;
+import com.android.launcher3.util.RemovalJournal;
 import com.android.launcher3.model.data.AppInfo;
 import com.android.launcher3.model.data.CollectionInfo;
 import com.android.launcher3.model.data.FolderInfo;
@@ -470,6 +471,8 @@ public class LoaderCursor extends CursorWrapper {
      */
     public void markDeleted(String reason, @RestoreError String errorType) {
         FileLog.e(TAG, reason);
+        RemovalJournal.record(mContext, "loader removed: itemType=" + itemType + " id=" + id
+                + " reason=[" + reason + "] errorType=" + errorType);
         mItemsToRemove.add(id);
         if (mRestoreEventLogger != null) {
             mRestoreEventLogger.logSingleFavoritesItemRestoreFailed(itemType, errorType);

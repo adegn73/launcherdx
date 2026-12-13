@@ -23,7 +23,9 @@ import static com.android.launcher3.model.data.ItemInfoWithIcon.FLAG_ARCHIVED;
 import static com.android.launcher3.model.data.LauncherAppWidgetInfo.FLAG_PROVIDER_NOT_READY;
 import static com.android.launcher3.model.data.WorkspaceItemInfo.FLAG_AUTOINSTALL_ICON;
 import static com.android.launcher3.model.data.WorkspaceItemInfo.FLAG_RESTORED_ICON;
+import static com.android.launcher3.util.Executors.MODEL_EXECUTOR;
 
+import android.appwidget.AppWidgetManager;
 import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
@@ -38,6 +40,7 @@ import android.util.Log;
 import androidx.annotation.NonNull;
 
 import com.android.launcher3.Flags;
+import com.android.launcher3.LauncherModel;
 import com.android.launcher3.LauncherModel.ModelUpdateTask;
 import com.android.launcher3.LauncherSettings.Favorites;
 import com.android.launcher3.R;
@@ -58,8 +61,10 @@ import com.android.launcher3.util.IntSet;
 import com.android.launcher3.util.ItemInfoMatcher;
 import com.android.launcher3.util.PackageManagerHelper;
 import com.android.launcher3.util.PackageUserKey;
+import com.android.launcher3.util.RemovalJournal;
 import com.android.launcher3.util.SafeCloseable;
 
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashMap;
@@ -102,11 +107,105 @@ public class PackageUpdatedTask implements ModelUpdateTask {
     @NonNull
     private final String[] mPackages;
 
+    /**
+     * LauncherDX: while an app is being replaced, Android can briefly report its package as not
+     * enabled. Acting on that single reading removes every icon and widget of the app for good,
+     * so a package that looks disabled is given this long to come back before it is removed.
+     */
+    private static final long DISABLED_GRACE_PERIOD_MS = 30_000;
+
+    /** True for the delayed re-check of packages that looked disabled; see above. */
+    private final boolean mIsDisabledRecheck;
+
     public PackageUpdatedTask(final int op, @NonNull final UserHandle user,
             @NonNull final String... packages) {
+        this(op, user, false, packages);
+    }
+
+    private PackageUpdatedTask(final int op, @NonNull final UserHandle user,
+            final boolean isDisabledRecheck, @NonNull final String[] packages) {
         mOp = op;
         mUser = user;
         mPackages = packages;
+        mIsDisabledRecheck = isDisabledRecheck;
+    }
+
+    /**
+     * For an OP_UPDATE: splits off packages that currently look disabled, schedules a re-check
+     * for them after {@link #DISABLED_GRACE_PERIOD_MS} and returns only the packages that look
+     * fine and can be processed now (possibly none).
+     */
+    private String[] packagesToProcessNow(Context context, ModelTaskController taskController) {
+        if (mOp != OP_UPDATE || mIsDisabledRecheck) {
+            return mPackages;
+        }
+        final LauncherApps launcherApps = context.getSystemService(LauncherApps.class);
+        final List<String> enabled = new ArrayList<>();
+        final List<String> notEnabled = new ArrayList<>();
+        for (String pkg : mPackages) {
+            (launcherApps.isPackageEnabled(pkg, mUser) ? enabled : notEnabled).add(pkg);
+        }
+        if (notEnabled.isEmpty()) {
+            return mPackages;
+        }
+        RemovalJournal.record(context, "OP_UPDATE: package(s) " + notEnabled
+                + " look disabled; deferring removal " + DISABLED_GRACE_PERIOD_MS + " ms");
+        final LauncherModel model = taskController.getModel();
+        final String[] deferred = notEnabled.toArray(new String[0]);
+        final UserHandle user = mUser;
+        MODEL_EXECUTOR.getHandler().postDelayed(
+                () -> model.enqueueModelUpdateTask(
+                        new PackageUpdatedTask(OP_UPDATE, user, true, deferred)),
+                DISABLED_GRACE_PERIOD_MS);
+        return enabled.toArray(new String[0]);
+    }
+
+    /**
+     * LauncherDX: after an app is replaced, a widget of it can be left blank or showing stale
+     * content until the launcher restarts, which looks exactly like the widget having been
+     * removed. Ask each affected widget's provider for a fresh update (the same request Android
+     * sends for a normal refresh), once now and once more shortly after in case the provider's
+     * process was still starting.
+     */
+    private void refreshWidgetsOfUpdatedPackages(Context context, BgDataModel dataModel,
+            HashSet<String> updatedPackages) {
+        if (!mUser.equals(android.os.Process.myUserHandle())) {
+            return;
+        }
+        final HashMap<ComponentName, List<Integer>> idsByProvider = new HashMap<>();
+        for (ItemInfo item : dataModel.itemsIdMap) {
+            if (item instanceof LauncherAppWidgetInfo) {
+                LauncherAppWidgetInfo widget = (LauncherAppWidgetInfo) item;
+                if (widget.providerName != null && widget.isWidgetIdAllocated()
+                        && !widget.isCustomWidget()
+                        && updatedPackages.contains(widget.providerName.getPackageName())) {
+                    idsByProvider.computeIfAbsent(widget.providerName, k -> new ArrayList<>())
+                            .add(widget.appWidgetId);
+                }
+            }
+        }
+        if (idsByProvider.isEmpty()) {
+            return;
+        }
+        final Runnable send = () -> {
+            for (java.util.Map.Entry<ComponentName, List<Integer>> e : idsByProvider.entrySet()) {
+                int[] ids = new int[e.getValue().size()];
+                for (int i = 0; i < ids.length; i++) {
+                    ids[i] = e.getValue().get(i);
+                }
+                try {
+                    context.sendBroadcast(new Intent(AppWidgetManager.ACTION_APPWIDGET_UPDATE)
+                            .setComponent(e.getKey())
+                            .putExtra(AppWidgetManager.EXTRA_APPWIDGET_IDS, ids));
+                } catch (RuntimeException ex) {
+                    Log.w(TAG, "Could not request widget refresh from " + e.getKey(), ex);
+                }
+            }
+        };
+        RemovalJournal.record(context, "OP_UPDATE: refreshing widgets of " + updatedPackages
+                + " providers=" + idsByProvider.keySet());
+        send.run();
+        MODEL_EXECUTOR.getHandler().postDelayed(send, 5_000);
     }
 
     @Override
@@ -115,7 +214,11 @@ public class PackageUpdatedTask implements ModelUpdateTask {
         final Context context = taskController.getContext();
         final IconCache iconCache = taskController.getIconCache();
 
-        final String[] packages = mPackages;
+        final String[] packages = packagesToProcessNow(context, taskController);
+        if (packages.length == 0) {
+            // Everything in this update looked disabled; a re-check is scheduled.
+            return;
+        }
         final int packageCount = packages.length;
         final FlagOp flagOp;
         final HashSet<String> packageSet = new HashSet<>(Arrays.asList(packages));
@@ -471,6 +574,14 @@ public class PackageUpdatedTask implements ModelUpdateTask {
                 for (int i = 0; i < packageCount; i++) {
                     deckManager.addNewlyInstalledApp(packages[i], mUser, modelWriter, dataModel);
                 }
+            }
+        }
+
+        if (mOp == OP_UPDATE) {
+            final HashSet<String> stillPresent = new HashSet<>(packageSet);
+            stillPresent.removeAll(removedPackages);
+            if (!stillPresent.isEmpty()) {
+                refreshWidgetsOfUpdatedPackages(context, dataModel, stillPresent);
             }
         }
     }
