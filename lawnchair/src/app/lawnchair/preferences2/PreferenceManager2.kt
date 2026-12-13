@@ -450,6 +450,13 @@ class PreferenceManager2 @Inject constructor(
         onSet = { reloadHelper.recreate() },
     )
 
+    /** Multiple of the default thickness of the app drawer's scrollbar (One drawer style only). */
+    val drawerScrollbarThickness = preference(
+        key = floatPreferencesKey(name = "drawer_scrollbar_thickness"),
+        defaultValue = 1f,
+        onSet = { reloadHelper.recreate() },
+    )
+
     val showTopShadow = preference(
         key = booleanPreferencesKey(name = "show_top_shadow"),
         defaultValue = context.resources.getBoolean(R.bool.config_default_show_top_shadow),
