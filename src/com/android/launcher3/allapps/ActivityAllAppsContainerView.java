@@ -321,6 +321,10 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
         mFastScroller = findViewById(R.id.fast_scroller);
         mFastScroller.setPopupView(findViewById(R.id.fast_scroller_popup));
         mFastScroller.setVisibility(showFastScroller ? VISIBLE : INVISIBLE);
+        if (showFastScroller) {
+            mFastScroller.setTrackThicknessScale(
+                    PreferenceCacheExtensionsKt.firstCached(pref2.getDrawerScrollbarThickness()));
+        }
         mFastScrollLetterLayout = findViewById(R.id.scroll_letter_layout);
         setClipChildren(false);
 

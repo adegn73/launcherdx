@@ -40,6 +40,7 @@ import android.util.Property;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewConfiguration;
+import android.view.ViewGroup;
 import android.view.WindowInsets;
 import android.widget.TextView;
 
@@ -107,8 +108,8 @@ public class RecyclerViewFastScroller extends View {
     private static final List<Rect> SYSTEM_GESTURE_EXCLUSION_RECT =
             Collections.singletonList(new Rect());
 
-    private final int mMinWidth;
-    private final int mMaxWidth;
+    private int mMinWidth;
+    private int mMaxWidth;
     private final int mThumbPadding;
 
     /** Keeps the last known scrolling delta/velocity along y-axis. */
@@ -248,6 +249,43 @@ public class RecyclerViewFastScroller extends View {
 
     public int getThumbOffsetY() {
         return mThumbOffsetY;
+    }
+
+    /**
+     * Makes the track and thumb thicker (or thinner) than the default, for example so that the
+     * scrollbar stays visible on screens with curved edges. The outer edge of the track stays
+     * flush with the edge of the container, so the extra thickness grows inwards and is never
+     * cut off by the curve. The fast scroll popup is moved inwards by the same amount so it does
+     * not cover the thumb.
+     *
+     * @param scale multiple of the default thickness; 1 keeps the default
+     */
+    public void setTrackThicknessScale(float scale) {
+        Resources res = getResources();
+        int defaultMin = res.getDimensionPixelSize(R.dimen.fastscroll_track_min_width);
+        int defaultMax = res.getDimensionPixelSize(R.dimen.fastscroll_track_max_width);
+        mMinWidth = Math.round(defaultMin * scale);
+        // The track still grows by the same few dp while it is being dragged.
+        mMaxWidth = mMinWidth + (defaultMax - defaultMin);
+        mWidth = mMinWidth;
+
+        // The view is wider than the track and the track is drawn in its centre, so the end margin
+        // decides how far the track sits from the edge: (width - track) / 2 outside the parent.
+        ViewGroup.LayoutParams lp = getLayoutParams();
+        if (lp instanceof ViewGroup.MarginLayoutParams) {
+            ((ViewGroup.MarginLayoutParams) lp).setMarginEnd(
+                    -(res.getDimensionPixelSize(R.dimen.fastscroll_width) - mMinWidth) / 2);
+            setLayoutParams(lp);
+        }
+        if (mPopupView != null
+                && mPopupView.getLayoutParams() instanceof ViewGroup.MarginLayoutParams) {
+            ViewGroup.MarginLayoutParams popupLp =
+                    (ViewGroup.MarginLayoutParams) mPopupView.getLayoutParams();
+            popupLp.setMarginEnd(res.getDimensionPixelSize(R.dimen.fastscroll_popup_margin)
+                    + (mMinWidth - defaultMin));
+            mPopupView.setLayoutParams(popupLp);
+        }
+        invalidate();
     }
 
     private void setTrackWidth(int width) {

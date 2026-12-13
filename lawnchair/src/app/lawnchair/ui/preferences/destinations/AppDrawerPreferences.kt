@@ -252,6 +252,16 @@ fun AppDrawerPreferences(
                 label = stringResource(id = R.string.pref_all_apps_show_scrollbar_title),
                 adapter = prefs2.showScrollbar.getAdapter(),
             )
+            // The paged drawer has no scrollbar, so the thickness only applies to One drawer.
+            ExpandAndShrink(visible = prefs2.drawerStyle.getAdapter().state.value == OneDrawer) {
+                SliderPreference(
+                    label = stringResource(id = R.string.pref_all_apps_scrollbar_thickness_title),
+                    adapter = prefs2.drawerScrollbarThickness.getAdapter(),
+                    step = 0.5f,
+                    valueRange = 1f..4f,
+                    showAsPercentage = true,
+                )
+            }
         }
     }
 }
