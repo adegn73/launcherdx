@@ -11,7 +11,6 @@ import android.view.ViewGroup
 import android.widget.ImageButton
 import android.widget.TextView
 import androidx.recyclerview.widget.DefaultItemAnimator
-import androidx.recyclerview.widget.ItemTouchHelper
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import com.android.app.animation.Interpolators
@@ -44,7 +43,6 @@ class EditModePageStrip @JvmOverloads constructor(
             supportsChangeAnimations = true
         }
         adapter = pageStripAdapter
-        ItemTouchHelper(DragCallback()).attachToRecyclerView(this)
     }
 
     fun bindWorkspace(workspace: Workspace<*>) {
@@ -162,15 +160,6 @@ class EditModePageStrip @JvmOverloads constructor(
         pageStripAdapter.setItems(items)
     }
 
-    private fun moveGroup(from: Int, to: Int): Boolean {
-        val ws = workspace ?: return false
-        if (!ws.moveReorderablePageGroup(from, to)) {
-            return false
-        }
-        pageStripAdapter.moveItem(from, to)
-        return true
-    }
-
     private fun setHomeGroup(position: Int): Boolean {
         val ws = workspace ?: return false
         val oldDefaultIndex = pageStripAdapter.indexOfDefault()
@@ -216,62 +205,6 @@ class EditModePageStrip @JvmOverloads constructor(
         }
     }
 
-    private fun resetDragView(view: View) {
-        view.animate()
-            .scaleX(1f)
-            .scaleY(1f)
-            .translationZ(0f)
-            .setDuration(150)
-            .start()
-    }
-
-    private inner class DragCallback :
-        ItemTouchHelper.SimpleCallback(
-            ItemTouchHelper.LEFT or ItemTouchHelper.RIGHT,
-            0,
-        ) {
-        override fun isLongPressDragEnabled(): Boolean = true
-
-        override fun onMove(
-            recyclerView: RecyclerView,
-            viewHolder: ViewHolder,
-            target: ViewHolder,
-        ): Boolean {
-            val from = viewHolder.bindingAdapterPosition
-            val to = target.bindingAdapterPosition
-            if (from == NO_POSITION || to == NO_POSITION) {
-                return false
-            }
-            return moveGroup(from, to)
-        }
-
-        override fun onSwiped(viewHolder: ViewHolder, direction: Int) {
-            // No-op.
-        }
-
-        override fun onSelectedChanged(viewHolder: ViewHolder?, actionState: Int) {
-            val itemView = viewHolder?.itemView ?: return
-            when (actionState) {
-                ItemTouchHelper.ACTION_STATE_DRAG -> {
-                    dismissEducationTip()
-                    itemView.animate()
-                        .scaleX(1.05f)
-                        .scaleY(1.05f)
-                        .translationZ(8f)
-                        .setDuration(150)
-                        .start()
-                }
-
-                else -> resetDragView(itemView)
-            }
-        }
-
-        override fun clearView(recyclerView: RecyclerView, viewHolder: ViewHolder) {
-            super.clearView(recyclerView, viewHolder)
-            resetDragView(viewHolder.itemView)
-        }
-    }
-
     private inner class PageStripAdapter : Adapter<PageStripViewHolder>() {
         private val items = mutableListOf<PageItem>()
 
@@ -279,17 +212,6 @@ class EditModePageStrip @JvmOverloads constructor(
             items.clear()
             items.addAll(newItems)
             notifyDataSetChanged()
-        }
-
-        fun moveItem(from: Int, to: Int) {
-            if (from == to || from !in items.indices || to !in items.indices) {
-                return
-            }
-            val item = items.removeAt(from)
-            items.add(to, item)
-            notifyItemMoved(from, to)
-            val start = minOf(from, to)
-            notifyItemRangeChanged(start, maxOf(from, to) - start + 1)
         }
 
         fun indexOfDefault(): Int = items.indexOfFirst { it.isDefault }

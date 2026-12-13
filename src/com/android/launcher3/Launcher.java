@@ -2953,6 +2953,11 @@ public class Launcher extends StatefulActivity<LauncherState>
         return mAppsView;
     }
 
+    /** The page strip shown under the workspace in edit mode; null on layouts without it. */
+    public EditModePageStrip getEditModePageStrip() {
+        return mEditModePageStrip;
+    }
+
     public Workspace<?> getWorkspace() {
         return mWorkspace;
     }

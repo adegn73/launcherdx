@@ -24,6 +24,7 @@ import static android.view.MotionEvent.ACTION_POINTER_UP;
 import static android.view.MotionEvent.ACTION_UP;
 
 import static com.android.launcher3.LauncherState.ALL_APPS;
+import static com.android.launcher3.LauncherState.EDIT_MODE;
 import static com.android.launcher3.LauncherState.NORMAL;
 import static com.android.launcher3.Utilities.shouldEnableMouseInteractionChanges;
 import static com.android.launcher3.logging.StatsLogManager.LauncherEvent.LAUNCHER_ALLAPPS_CLOSE_TAP_OUTSIDE;
@@ -104,6 +105,16 @@ public class WorkspaceTouchListener extends GestureDetector.SimpleOnGestureListe
         }
 
         mGestureDetector.onTouchEvent(ev);
+
+        if (mWorkspace.isDraggingPage()) {
+            // LauncherDX: a page is being dragged in edit mode; it owns the touch stream.
+            if (action == ACTION_MOVE) {
+                mWorkspace.onPageDragMove(ev.getX());
+            } else if (action == ACTION_UP || action == ACTION_CANCEL) {
+                mWorkspace.endPageDrag();
+            }
+            return true;
+        }
 
         if (mDoubleTapPending) {
             if (action == ACTION_UP || action == ACTION_CANCEL) {
@@ -234,7 +245,25 @@ public class WorkspaceTouchListener extends GestureDetector.SimpleOnGestureListe
             // Stop mouse long press events from showing the menu.
             return;
         }
+        if (mLauncher.isInState(EDIT_MODE)) {
+            startPageDragFromLongPress(event);
+            return;
+        }
         maybeShowMenu();
+    }
+
+    /** Long press on an empty part of a page in edit mode lifts that page for reordering. */
+    private void startPageDragFromLongPress(MotionEvent event) {
+        if (AbstractFloatingView.getTopOpenView(mLauncher) != null
+                || !mWorkspace.startPageDrag(event.getX())) {
+            return;
+        }
+        // Stop the workspace's own swipe/tap handling for this touch.
+        MotionEvent cancel = MotionEvent.obtain(event);
+        cancel.setAction(ACTION_CANCEL);
+        mWorkspace.onTouchEvent(cancel);
+        cancel.recycle();
+        mWorkspace.getParent().requestDisallowInterceptTouchEvent(true);
     }
 
     private void maybeShowMenu() {

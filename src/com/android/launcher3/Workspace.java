@@ -152,6 +152,7 @@ import java.util.function.Predicate;
 import java.util.stream.Collectors;
 
 import app.lawnchair.hotseat.HotseatPagedView;
+import app.lawnchair.views.EditModePageStrip;
 import app.lawnchair.gestures.PanToMoveController;
 import app.lawnchair.preferences2.PreferenceCacheExtensionsKt;
 import static app.lawnchair.util.LawnchairUtilsKt.toBitmap;
@@ -3504,12 +3505,11 @@ public class Workspace<T extends View & PageIndicator> extends PagedView<T>
             mScreenOrder.set(targetIndex, fromScreenId);
         }
         applyScreenOrderToChildViews();
-        if (screenSwapMap.size() > 0) {
-            mLauncher.getModelWriter().persistWorkspaceScreenOrderSync(getPersistableScreenOrder());
-            mDeferStripEmptyScreensForScreenRemap = true;
-            mLauncher.getModelWriter().moveWorkspaceScreensInDatabase(
-                    screenSwapMap, this::onWorkspaceScreenRemapFinished);
-        }
+        // LauncherDX: only the stored screen order changes. The loader merges it with the screen
+        // ids found in the database (see WorkspaceData.collectWorkspaceScreens), so rewriting
+        // every item's screen id is unnecessary; doing so re-bound all items and widgets after
+        // each swap ("Collision while binding"), which also broke dragging a page more than once.
+        mLauncher.getModelWriter().persistWorkspaceScreenOrderSync(getPersistableScreenOrder());
         int remappedDefaultPage = mScreenOrder.indexOf(defaultScreenId);
         if (remappedDefaultPage >= 0 && remappedDefaultPage != defaultPage) {
             setDefaultPage(remappedDefaultPage);
@@ -3564,6 +3564,115 @@ public class Workspace<T extends View & PageIndicator> extends PagedView<T>
             fromPage += direction * getPanelCount();
         }
         return true;
+    }
+
+    // ---- Dragging a whole page in edit mode (LauncherDX) ----
+
+    private CellLayout mPageDragView;
+    private int mPageDragIndex = -1;
+    private float mPageDragStartX;
+    private float mPageDragShift;
+    private float mPageDragStep;
+    private float mPageDragPrevScaleX = 1f;
+    private float mPageDragPrevScaleY = 1f;
+
+    public boolean isDraggingPage() {
+        return mPageDragView != null;
+    }
+
+    /**
+     * Starts dragging the page under {@code x} (workspace coordinates) if it is the centred one.
+     * A long-press on a neighbouring page only brings that page to the centre.
+     *
+     * @return true if a page drag has started
+     */
+    public boolean startPageDrag(float x) {
+        if (mPageDragView != null || !mLauncher.isInState(EDIT_MODE) || getPanelCount() != 1
+                || isPageInTransition() || getChildCount() < 2) {
+            return false;
+        }
+        IntArray starts = getReorderablePageGroupStarts();
+        if (starts.size() < 2) {
+            return false;
+        }
+        int page = -1;
+        for (int i = 0; i < getChildCount(); i++) {
+            View child = getChildAt(i);
+            float left = child.getLeft() - getScrollX();
+            if (x >= left && x <= left + child.getWidth()) {
+                page = i;
+                break;
+            }
+        }
+        if (page < 0 || page >= starts.size() || !(getChildAt(page) instanceof CellLayout)) {
+            return false;
+        }
+        if (page != getNextPage()) {
+            snapToPage(page);
+            return false;
+        }
+        mPageDragStep = getChildAt(1).getLeft() - getChildAt(0).getLeft();
+        if (mPageDragStep == 0) {
+            return false;
+        }
+        mPageDragView = (CellLayout) getChildAt(page);
+        mPageDragIndex = page;
+        mPageDragStartX = x;
+        mPageDragShift = 0;
+        mPageDragPrevScaleX = mPageDragView.getScaleX();
+        mPageDragPrevScaleY = mPageDragView.getScaleY();
+        mPageDragView.animate().cancel();
+        mPageDragView.setTranslationZ(24f);
+        mPageDragView.animate().scaleX(mPageDragPrevScaleX * 1.04f)
+                .scaleY(mPageDragPrevScaleY * 1.04f).setDuration(120).start();
+        performHapticFeedback(HapticFeedbackConstants.LONG_PRESS,
+                HapticFeedbackConstants.FLAG_IGNORE_VIEW_SETTING);
+        return true;
+    }
+
+    /** Moves the dragged page with the finger and swaps it past neighbours it crosses. */
+    public void onPageDragMove(float x) {
+        if (mPageDragView == null) {
+            return;
+        }
+        float tx = x - mPageDragStartX - mPageDragShift;
+        while (true) {
+            float ratio = tx / mPageDragStep;
+            int dir = ratio > 0.5f ? 1 : (ratio < -0.5f ? -1 : 0);
+            if (dir == 0) {
+                break;
+            }
+            if (moveReorderablePageGroup(mPageDragIndex, mPageDragIndex + dir)) {
+                mPageDragIndex += dir;
+                mPageDragShift += dir * mPageDragStep;
+                tx = x - mPageDragStartX - mPageDragShift;
+                performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK,
+                        HapticFeedbackConstants.FLAG_IGNORE_VIEW_SETTING);
+                EditModePageStrip strip = mLauncher.getEditModePageStrip();
+                if (strip != null) {
+                    strip.refreshItems();
+                }
+            } else {
+                // Nothing to swap with (first/last page): stop at the edge.
+                tx = dir * 0.5f * mPageDragStep;
+                break;
+            }
+        }
+        mPageDragView.setTranslationX(tx);
+    }
+
+    /** Drops the dragged page into its slot. */
+    public void endPageDrag() {
+        CellLayout view = mPageDragView;
+        if (view == null) {
+            return;
+        }
+        mPageDragView = null;
+        mPageDragIndex = -1;
+        view.animate().translationX(0f).scaleX(mPageDragPrevScaleX).scaleY(mPageDragPrevScaleY)
+                .setDuration(150)
+                .withEndAction(() -> view.setTranslationZ(0f))
+                .start();
     }
 
     /** Items placed directly on the given screen (not the contents of folders). */
