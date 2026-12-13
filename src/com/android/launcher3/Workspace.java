@@ -107,7 +107,9 @@ import com.android.launcher3.logger.LauncherAtom;
 import com.android.launcher3.logging.InstanceId;
 import com.android.launcher3.logging.StatsLogManager;
 import com.android.launcher3.logging.StatsLogManager.LauncherEvent;
+import com.android.launcher3.model.ModelWriter;
 import com.android.launcher3.model.data.AppPairInfo;
+import com.android.launcher3.model.data.CollectionInfo;
 import com.android.launcher3.model.data.FolderInfo;
 import com.android.launcher3.model.data.ItemInfo;
 import com.android.launcher3.model.data.LauncherAppWidgetInfo;
@@ -150,6 +152,7 @@ import java.util.function.Predicate;
 import java.util.stream.Collectors;
 
 import app.lawnchair.hotseat.HotseatPagedView;
+import app.lawnchair.views.EditModePageDropBar;
 import app.lawnchair.gestures.PanToMoveController;
 import app.lawnchair.preferences2.PreferenceCacheExtensionsKt;
 import static app.lawnchair.util.LawnchairUtilsKt.toBitmap;
@@ -3502,12 +3505,11 @@ public class Workspace<T extends View & PageIndicator> extends PagedView<T>
             mScreenOrder.set(targetIndex, fromScreenId);
         }
         applyScreenOrderToChildViews();
-        if (screenSwapMap.size() > 0) {
-            mLauncher.getModelWriter().persistWorkspaceScreenOrderSync(getPersistableScreenOrder());
-            mDeferStripEmptyScreensForScreenRemap = true;
-            mLauncher.getModelWriter().moveWorkspaceScreensInDatabase(
-                    screenSwapMap, this::onWorkspaceScreenRemapFinished);
-        }
+        // LauncherDX: only the stored screen order changes. The loader merges it with the screen
+        // ids found in the database (see WorkspaceData.collectWorkspaceScreens), so rewriting
+        // every item's screen id is unnecessary; doing so re-bound all items and widgets after
+        // each swap ("Collision while binding"), which also broke dragging a page more than once.
+        mLauncher.getModelWriter().persistWorkspaceScreenOrderSync(getPersistableScreenOrder());
         int remappedDefaultPage = mScreenOrder.indexOf(defaultScreenId);
         if (remappedDefaultPage >= 0 && remappedDefaultPage != defaultPage) {
             setDefaultPage(remappedDefaultPage);
@@ -3561,6 +3563,280 @@ public class Workspace<T extends View & PageIndicator> extends PagedView<T>
             currentGroup += direction;
             fromPage += direction * getPanelCount();
         }
+        return true;
+    }
+
+    // ---- Dragging a whole page in edit mode (LauncherDX) ----
+
+    private CellLayout mPageDragView;
+    private int mPageDragIndex = -1;
+    private float mPageDragStartX;
+    private float mPageDragShift;
+    private float mPageDragStep;
+    private float mPageDragPrevScaleX = 1f;
+    private float mPageDragPrevScaleY = 1f;
+    private float mPageDragPrevAlpha = 1f;
+    private float mPageDragStartRawY;
+    private EditModePageDropBar.Target mPageDragHover = EditModePageDropBar.Target.NONE;
+
+    public boolean isDraggingPage() {
+        return mPageDragView != null;
+    }
+
+    /**
+     * Starts dragging the page under {@code x} (workspace coordinates) if it is the centred one.
+     * A long-press on a neighbouring page only brings that page to the centre.
+     *
+     * @return true if a page drag has started
+     */
+    public boolean startPageDrag(float x, float rawY) {
+        if (mPageDragView != null || !mLauncher.isInState(EDIT_MODE) || getPanelCount() != 1
+                || isPageInTransition() || getChildCount() < 2) {
+            return false;
+        }
+        IntArray starts = getReorderablePageGroupStarts();
+        if (starts.size() < 2) {
+            return false;
+        }
+        int page = -1;
+        for (int i = 0; i < getChildCount(); i++) {
+            View child = getChildAt(i);
+            float left = child.getLeft() - getScrollX();
+            if (x >= left && x <= left + child.getWidth()) {
+                page = i;
+                break;
+            }
+        }
+        if (page < 0 || page >= starts.size() || !(getChildAt(page) instanceof CellLayout)) {
+            return false;
+        }
+        if (page != getNextPage()) {
+            snapToPage(page);
+            return false;
+        }
+        mPageDragStep = getChildAt(1).getLeft() - getChildAt(0).getLeft();
+        if (mPageDragStep == 0) {
+            return false;
+        }
+        mPageDragView = (CellLayout) getChildAt(page);
+        mPageDragIndex = page;
+        mPageDragStartX = x;
+        mPageDragStartRawY = rawY;
+        mPageDragShift = 0;
+        mPageDragHover = EditModePageDropBar.Target.NONE;
+        mPageDragPrevScaleX = mPageDragView.getScaleX();
+        mPageDragPrevScaleY = mPageDragView.getScaleY();
+        mPageDragPrevAlpha = mPageDragView.getAlpha();
+        mPageDragView.animate().cancel();
+        mPageDragView.setTranslationZ(24f);
+        mPageDragView.animate().scaleX(mPageDragPrevScaleX * 1.04f)
+                .scaleY(mPageDragPrevScaleY * 1.04f).setDuration(120).start();
+        EditModePageDropBar dropBar = mLauncher.getEditModePageDropBar();
+        if (dropBar != null) {
+            dropBar.showForPageDrag(canDeleteReorderablePageGroup(page));
+        }
+        performHapticFeedback(HapticFeedbackConstants.LONG_PRESS,
+                HapticFeedbackConstants.FLAG_IGNORE_VIEW_SETTING);
+        return true;
+    }
+
+    /**
+     * Moves the dragged page with the finger. Sideways movement swaps it past the neighbours it
+     * crosses; over a drop target at the bottom ("Default" / "Delete") swapping is paused.
+     */
+    public void onPageDragMove(float x, float rawX, float rawY) {
+        if (mPageDragView == null) {
+            return;
+        }
+        EditModePageDropBar dropBar = mLauncher.getEditModePageDropBar();
+        EditModePageDropBar.Target hover = dropBar != null
+                ? dropBar.targetAt(rawX, rawY) : EditModePageDropBar.Target.NONE;
+        if (hover != mPageDragHover) {
+            mPageDragHover = hover;
+            if (dropBar != null) {
+                dropBar.setHover(hover);
+            }
+            mPageDragView.setAlpha(hover == EditModePageDropBar.Target.NONE
+                    ? mPageDragPrevAlpha : mPageDragPrevAlpha * 0.6f);
+            if (hover != EditModePageDropBar.Target.NONE) {
+                performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK,
+                        HapticFeedbackConstants.FLAG_IGNORE_VIEW_SETTING);
+            }
+        }
+        mPageDragView.setTranslationY(Math.max(0f, rawY - mPageDragStartRawY));
+        float tx = x - mPageDragStartX - mPageDragShift;
+        while (hover == EditModePageDropBar.Target.NONE) {
+            float ratio = tx / mPageDragStep;
+            int dir = ratio > 0.5f ? 1 : (ratio < -0.5f ? -1 : 0);
+            if (dir == 0) {
+                break;
+            }
+            if (moveReorderablePageGroup(mPageDragIndex, mPageDragIndex + dir)) {
+                mPageDragIndex += dir;
+                mPageDragShift += dir * mPageDragStep;
+                tx = x - mPageDragStartX - mPageDragShift;
+                performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK,
+                        HapticFeedbackConstants.FLAG_IGNORE_VIEW_SETTING);
+            } else {
+                // Nothing to swap with (first/last page): stop at the edge.
+                tx = dir * 0.5f * mPageDragStep;
+                break;
+            }
+        }
+        mPageDragView.setTranslationX(tx);
+    }
+
+    /**
+     * Drops the dragged page into its slot, or onto a drop target: "Default" makes it the default
+     * home page, "Delete" asks for confirmation and then removes it.
+     */
+    public void endPageDrag(float rawX, float rawY, boolean cancelled) {
+        CellLayout view = mPageDragView;
+        if (view == null) {
+            return;
+        }
+        int pageIndex = mPageDragIndex;
+        EditModePageDropBar dropBar = mLauncher.getEditModePageDropBar();
+        EditModePageDropBar.Target target = (cancelled || dropBar == null)
+                ? EditModePageDropBar.Target.NONE : dropBar.targetAt(rawX, rawY);
+        mPageDragView = null;
+        mPageDragIndex = -1;
+        mPageDragHover = EditModePageDropBar.Target.NONE;
+        if (dropBar != null) {
+            dropBar.hideAfterPageDrag();
+        }
+        view.animate().translationX(0f).translationY(0f).alpha(mPageDragPrevAlpha)
+                .scaleX(mPageDragPrevScaleX).scaleY(mPageDragPrevScaleY)
+                .setDuration(150)
+                .withEndAction(() -> view.setTranslationZ(0f))
+                .start();
+        if (target == EditModePageDropBar.Target.DEFAULT) {
+            setDefaultPageForReorderableGroup(pageIndex);
+        } else if (target == EditModePageDropBar.Target.DELETE) {
+            dropBar.confirmDeletePage(this, pageIndex);
+        }
+    }
+
+    /** Items placed directly on the given screen (not the contents of folders). */
+    private ArrayList<ItemInfo> getItemsOnScreen(int screenId) {
+        ArrayList<ItemInfo> items = new ArrayList<>();
+        CellLayout layout = mWorkspaceScreens.get(screenId);
+        if (layout == null) {
+            return items;
+        }
+        ShortcutAndWidgetContainer container = layout.getShortcutsAndWidgets();
+        for (int i = 0; i < container.getChildCount(); i++) {
+            Object tag = container.getChildAt(i).getTag();
+            if (tag instanceof ItemInfo) {
+                items.add((ItemInfo) tag);
+            }
+        }
+        return items;
+    }
+
+    /**
+     * Describes what deleting a page (group of pages, on a foldable) would remove.
+     *
+     * @return {icons, folders, apps inside folders, widgets}
+     */
+    public int[] getReorderablePageGroupContents(int groupIndex) {
+        int[] counts = new int[4];
+        IntArray starts = getReorderablePageGroupStarts();
+        if (groupIndex < 0 || groupIndex >= starts.size()) {
+            return counts;
+        }
+        for (int i = 0; i < getPanelCount(); i++) {
+            int index = starts.get(groupIndex) + i;
+            if (index >= mScreenOrder.size()) {
+                break;
+            }
+            for (ItemInfo item : getItemsOnScreen(mScreenOrder.get(index))) {
+                if (item instanceof LauncherAppWidgetInfo) {
+                    counts[3]++;
+                } else if (item instanceof CollectionInfo) {
+                    counts[1]++;
+                    counts[2] += ((CollectionInfo) item).getContents().size();
+                } else {
+                    counts[0]++;
+                }
+            }
+        }
+        return counts;
+    }
+
+    /** Whether the user may delete this page: not the last one and the home screen is not locked. */
+    public boolean canDeleteReorderablePageGroup(int groupIndex) {
+        return getReorderablePageGroupStarts().size() > 1
+                && !PreferenceCacheExtensionsKt.firstCached(mPreferenceManager2.getLockHomeScreen())
+                && !mLauncher.isWorkspaceLocked();
+    }
+
+    /**
+     * Deletes a whole page together with every icon, folder (and its apps) and widget on it.
+     * Widget ids are released. Every deletion is written to the {@link RemovalJournal}.
+     * The default home page follows the page it pointed at, or moves to a neighbour when it was
+     * the deleted one.
+     */
+    public boolean deleteReorderablePageGroup(int groupIndex) {
+        IntArray starts = getReorderablePageGroupStarts();
+        if (!canDeleteReorderablePageGroup(groupIndex)
+                || groupIndex < 0 || groupIndex >= starts.size()) {
+            return false;
+        }
+        int panelCount = getPanelCount();
+        int start = starts.get(groupIndex);
+        int defaultScreenId = getScreenIdForPageIndex(getDefaultPage());
+
+        IntArray screenIds = new IntArray();
+        for (int i = 0; i < panelCount && start + i < mScreenOrder.size(); i++) {
+            screenIds.add(mScreenOrder.get(start + i));
+        }
+
+        ModelWriter writer = mLauncher.getModelWriter();
+        for (int s = 0; s < screenIds.size(); s++) {
+            int screenId = screenIds.get(s);
+            ArrayList<ItemInfo> items = getItemsOnScreen(screenId);
+            RemovalJournal.record(mLauncher, "user deleted page: screenId=" + screenId
+                    + " pageNumber=" + (start + s + 1) + " items=" + items.size());
+            for (ItemInfo item : items) {
+                if (item instanceof LauncherAppWidgetInfo) {
+                    writer.deleteWidgetInfo((LauncherAppWidgetInfo) item,
+                            mLauncher.getAppWidgetHolder(), "user deleted page");
+                } else if (item instanceof CollectionInfo) {
+                    RemovalJournal.record(mLauncher, "db delete: folder id=" + item.id
+                            + " contents=" + ((CollectionInfo) item).getContents().size()
+                            + " reason=[user deleted page]");
+                    writer.deleteCollectionAndContentsFromDatabase((CollectionInfo) item);
+                } else {
+                    writer.deleteItemFromDatabase(item, "user deleted page");
+                }
+            }
+        }
+
+        for (int s = 0; s < screenIds.size(); s++) {
+            int screenId = screenIds.get(s);
+            CellLayout layout = mWorkspaceScreens.get(screenId);
+            if (layout != null) {
+                removeView(layout);
+            }
+            mWorkspaceScreens.remove(screenId);
+            mScreenOrder.removeValue(screenId);
+        }
+
+        int lastRealPage = Math.max(0, mScreenOrder.size() - 1);
+        int newDefault = mScreenOrder.indexOf(defaultScreenId);
+        if (newDefault < 0) {
+            newDefault = Math.min(start, lastRealPage);
+        }
+        if (newDefault != getDefaultPage()) {
+            setDefaultPage(newDefault);
+        }
+        persistCurrentScreenOrderSync();
+        updatePageScrollValues();
+        updateAccessibilityViewPageDescription();
+        int destination = Math.min(start, lastRealPage);
+        setCurrentPage(destination, destination);
+        showPageIndicatorAtCurrentScroll();
         return true;
     }
 
