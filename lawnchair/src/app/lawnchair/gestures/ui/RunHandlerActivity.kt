@@ -37,5 +37,8 @@ class RunHandlerActivity : Activity() {
             )
         }
         finish()
+        // This activity only forwards the request; never animate it in or out.
+        @Suppress("DEPRECATION")
+        overridePendingTransition(0, 0)
     }
 }

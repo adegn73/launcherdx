@@ -104,7 +104,8 @@
         <activity
             android:name="app.lawnchair.gestures.ui.RunHandlerActivity"
             android:exported="true"
-            android:theme="@style/Theme.Lawnchair">
+            android:excludeFromRecents="true"
+            android:theme="@style/Theme.Transparent">
             <intent-filter>
                 <action android:name="app.lawnchair.START_ACTION" />
                 <category android:name="android.intent.category.DEFAULT" />
