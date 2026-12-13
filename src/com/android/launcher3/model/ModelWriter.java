@@ -38,6 +38,7 @@ import com.android.launcher3.celllayout.CellPosMapper;
 import com.android.launcher3.celllayout.CellPosMapper.CellPos;
 import com.android.launcher3.config.FeatureFlags;
 import com.android.launcher3.logging.FileLog;
+import com.android.launcher3.util.RemovalJournal;
 import com.android.launcher3.model.BgDataModel.Callbacks;
 import com.android.launcher3.model.data.CollectionInfo;
 import com.android.launcher3.model.data.ItemInfo;
@@ -426,6 +427,12 @@ public class ModelWriter {
                 .collect(
                         Collectors.joining(","))
                 + ". Reason: [" + (TextUtils.isEmpty(reason) ? "unknown" : reason) + "]");
+        for (ItemInfo item : items) {
+            RemovalJournal.record(mContext, "db delete: itemType=" + item.itemType
+                    + " id=" + item.id
+                    + " target=" + item.getTargetComponent()
+                    + " reason=[" + (TextUtils.isEmpty(reason) ? "unknown" : reason) + "]");
+        }
         notifyDelete(items);
         enqueueDeleteRunnable(newModelTask(() -> {
             for (ItemInfo item : items) {

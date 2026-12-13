@@ -62,6 +62,7 @@ import com.android.launcher3.preview.PreviewContext;
 import com.android.launcher3.provider.LauncherDbUtils;
 import com.android.launcher3.provider.LauncherDbUtils.SQLiteTransaction;
 import com.android.launcher3.provider.RestoreDbTask;
+import com.android.launcher3.util.RemovalJournal;
 import com.android.launcher3.util.IntArray;
 import com.android.launcher3.util.SandboxContext;
 import com.android.launcher3.widget.LauncherWidgetHolder;
@@ -214,6 +215,9 @@ public class ModelDbController {
 
         int count = db.delete(TABLE_NAME, selection, selectionArgs);
         if (count > 0) {
+            RemovalJournal.record(mContext, "ModelDbController.delete rows=" + count
+                    + " where=" + (selection == null ? "null" : selection.length() > 300
+                    ? selection.substring(0, 300) + "..." : selection));
             onAddOrDeleteOp(db);
         }
         return count;
@@ -530,6 +534,8 @@ public class ModelDbController {
             IntArray folderIds = LauncherDbUtils.queryIntArray(false, db, Favorites.TABLE_NAME,
                     Favorites._ID, selection, null, null);
             if (!folderIds.isEmpty()) {
+                RemovalJournal.record(mContext, "sanitize: removing empty folders ids="
+                        + folderIds);
                 db.delete(Favorites.TABLE_NAME, Utilities.createDbSelectionQuery(
                         LauncherSettings.Favorites._ID, folderIds), null);
             }
@@ -563,6 +569,8 @@ public class ModelDbController {
             IntArray appPairIds = LauncherDbUtils.queryIntArray(false, db, TABLE_NAME,
                     _ID, selection, null, null);
             if (!appPairIds.isEmpty()) {
+                RemovalJournal.record(mContext, "sanitize: removing invalid app pairs ids="
+                        + appPairIds);
                 db.delete(TABLE_NAME, Utilities.createDbSelectionQuery(
                         _ID, appPairIds), null);
             }
@@ -594,6 +602,8 @@ public class ModelDbController {
             IntArray appIds = LauncherDbUtils.queryIntArray(false, db, TABLE_NAME,
                     _ID, selection, null, null);
             if (!appIds.isEmpty()) {
+                RemovalJournal.record(mContext, "sanitize: removing items whose container is "
+                        + "gone ids=" + appIds);
                 db.delete(TABLE_NAME, Utilities.createDbSelectionQuery(
                         _ID, appIds), null);
             }

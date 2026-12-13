@@ -126,9 +126,12 @@ import com.android.launcher3.util.IntSparseArrayMap;
 import com.android.launcher3.util.LauncherBindableItemsContainer;
 import com.android.launcher3.util.MSDLPlayerWrapper;
 import com.android.launcher3.util.OverlayEdgeEffect;
+import com.android.launcher3.util.PackageUserKey;
+import com.android.launcher3.util.RemovalJournal;
 import com.android.launcher3.util.RunnableList;
 import com.android.launcher3.util.Thunk;
 import com.android.launcher3.util.WallpaperOffsetInterpolator;
+import com.android.launcher3.widget.WidgetManagerHelper;
 import com.android.launcher3.widget.LauncherAppWidgetHostView;
 import com.android.launcher3.widget.NavigableAppWidgetHostView;
 import com.android.launcher3.widget.PendingAddShortcutInfo;
@@ -3743,6 +3746,12 @@ public class Workspace<T extends View & PageIndicator> extends PagedView<T>
             if (info instanceof LauncherAppWidgetInfo) {
                 LauncherAppWidgetInfo appWidgetInfo = (LauncherAppWidgetInfo) info;
                 if (appWidgetInfo.appWidgetId == appWidgetId) {
+                    // LauncherDX: Android itself dropped this widget and the launcher is only
+                    // following. Record what the app looked like at that moment, so a widget
+                    // lost around an app update can be explained afterwards.
+                    RemovalJournal.record(mLauncher, "system removed widget id=" + appWidgetId
+                            + " provider=" + appWidgetInfo.providerName + " "
+                            + describeWidgetProviderState(appWidgetInfo));
                     mLauncher.removeItem(view, appWidgetInfo, true,
                             "widget is removed in response to widget remove broadcast");
                     return true;
@@ -3750,6 +3759,30 @@ public class Workspace<T extends View & PageIndicator> extends PagedView<T>
             }
             return false;
         });
+    }
+
+    private String describeWidgetProviderState(LauncherAppWidgetInfo widget) {
+        try {
+            final android.content.ComponentName provider = widget.providerName;
+            if (provider == null) {
+                return "(no provider name)";
+            }
+            final String pkg = provider.getPackageName();
+            final boolean packageEnabled = mLauncher
+                    .getSystemService(android.content.pm.LauncherApps.class)
+                    .isPackageEnabled(pkg, widget.user);
+            final List<AppWidgetProviderInfo> declared = new WidgetManagerHelper(mLauncher)
+                    .getAllProviders(new PackageUserKey(pkg, widget.user));
+            final boolean stillDeclared = declared.stream()
+                    .anyMatch(p -> provider.equals(p.provider));
+            final String others = declared.stream()
+                    .map(p -> p.provider.getShortClassName())
+                    .collect(Collectors.joining(",", "[", "]"));
+            return "packageEnabled=" + packageEnabled + " providerStillDeclared=" + stillDeclared
+                    + " providersNow=" + others;
+        } catch (RuntimeException e) {
+            return "(state unavailable: " + e + ")";
+        }
     }
 
     public boolean isDropEnabled() {

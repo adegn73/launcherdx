@@ -286,6 +286,10 @@ public class RestoreDbTask {
         }
         int itemsDeletedCount = db.delete(Favorites.TABLE_NAME, where, profileIds);
         FileLog.d(TAG, itemsDeletedCount + " total items from unrestored user(s) were deleted");
+        if (itemsDeletedCount > 0) {
+            com.android.launcher3.util.RemovalJournal.record("restore: deleted "
+                    + itemsDeletedCount + " item(s) belonging to unrestored profile(s)");
+        }
 
         // Mark all items as restored.
         boolean keepAllIcons = Utilities.isPropertyEnabled(LogConfig.KEEP_ALL_ICONS);
