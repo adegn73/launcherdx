@@ -218,6 +218,11 @@ public class AllAppsSwipeController extends AbstractStateChangeTouchController {
                 config.setInterpolator(ANIM_WORKSPACE_FADE, INSTANT);
                 config.setInterpolator(ANIM_HOTSEAT_FADE, INSTANT);
                 config.animFlags |= StateAnimationConfig.SKIP_DEPTH_CONTROLLER;
+            } else if (launcher.getDeviceProfile().getDeviceProperties().isPhone()) {
+                // LauncherDX: bring the dock back only over the last quarter of the close, once
+                // the sheet has mostly left it, so it never shows through the sheet on the way out.
+                config.setInterpolator(ANIM_HOTSEAT_FADE,
+                        Interpolators.clampToProgress(LINEAR, 0.75f, 1f));
             }
         } else {
             if (config.isUserControlled()) {
@@ -266,6 +271,11 @@ public class AllAppsSwipeController extends AbstractStateChangeTouchController {
                 config.setInterpolator(ANIM_WORKSPACE_FADE, FINAL_FRAME);
                 config.setInterpolator(ANIM_HOTSEAT_FADE, FINAL_FRAME);
                 config.animFlags |= StateAnimationConfig.SKIP_DEPTH_CONTROLLER;
+            } else if (launcher.getDeviceProfile().getDeviceProperties().isPhone()) {
+                // LauncherDX: with the blurred sheet the workspace stays visible behind it, but
+                // the dock must not: hide it on the very first frame of opening instead of
+                // fading it out while the sheet is still rising.
+                config.setInterpolator(ANIM_HOTSEAT_FADE, INSTANT);
             }
         } else {
             config.setInterpolator(ANIM_DEPTH,

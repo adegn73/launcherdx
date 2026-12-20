@@ -173,7 +173,10 @@ public class AllAppsState extends LauncherState {
     @Override
     public int getVisibleElements(Launcher launcher) {
         int elements = ALL_APPS_CONTENT | FLOATING_SEARCH_BAR;
-        if (isWorkspaceVisible(launcher.getDeviceProfile())) {
+        // LauncherDX: tablets keep their dock under the drawer. On a phone the blurred sheet
+        // leaves the workspace visible, but the dock is hidden so it is never seen blurred
+        // behind the open drawer.
+        if (launcher.getDeviceProfile().getDeviceProperties().isTablet()) {
             elements |= HOTSEAT_ICONS;
         }
         return elements;
