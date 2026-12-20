@@ -95,6 +95,31 @@ public class AllAppsRecyclerView extends FastScrollRecyclerView {
         super(context, attrs, defStyleAttr);
         mNumAppsPerRow = LauncherAppState.getIDP(context).numColumns;
         mFastScrollHelper = new AllAppsFastScrollHelper(this);
+
+        // LauncherDX: rows scrolling past the top of the list used to be cut off with a hard
+        // edge. Fade them out over a short distance instead (top edge only, see below).
+        setVerticalFadingEdgeEnabled(true);
+        setFadingEdgeLength(
+                (int) (TOP_FADE_LENGTH_DP * context.getResources().getDisplayMetrics().density));
+    }
+
+    /** Length of the soft fade at the top of the list, in dp. */
+    private static final int TOP_FADE_LENGTH_DP = 32;
+
+    @Override
+    protected float getTopFadingEdgeStrength() {
+        // Nothing is cut off while the list is at its top, so no fade there; it grows in over the
+        // first stretch of scrolling.
+        int offset = computeVerticalScrollOffset();
+        if (offset <= 0) {
+            return 0f;
+        }
+        return Math.min(1f, offset / (float) Math.max(1, getVerticalFadingEdgeLength()));
+    }
+
+    @Override
+    protected float getBottomFadingEdgeStrength() {
+        return 0f;
     }
 
     /**
