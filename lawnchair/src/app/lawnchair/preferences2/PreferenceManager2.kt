@@ -32,8 +32,10 @@ import app.lawnchair.data.Converters
 import app.lawnchair.font.FontCache
 import app.lawnchair.gestures.config.GestureHandlerConfig
 import app.lawnchair.gestures.type.GestureType
+import app.lawnchair.allapps.DrawerOpenAnimation
 import app.lawnchair.allapps.DrawerStyle
 import app.lawnchair.allapps.OneDrawer
+import app.lawnchair.allapps.SlideUp
 import app.lawnchair.hotseat.HotseatMode
 import app.lawnchair.icons.CustomAdaptiveIconDrawable
 import app.lawnchair.icons.shape.IconShape
@@ -806,6 +808,14 @@ class PreferenceManager2 @Inject constructor(
         parse = { DrawerStyle.fromString(it) },
         save = { it.toString() },
         onSet = { reloadHelper.recreate() },
+    )
+
+    /** How the app drawer appears when opened with a tap or the back gesture (sheet drawer). */
+    val drawerOpenAnimation = preference(
+        key = stringPreferencesKey("drawer_open_animation"),
+        defaultValue = SlideUp,
+        parse = { DrawerOpenAnimation.fromString(it) },
+        save = { it.toString() },
     )
 
     val drawerRowsPerPage = preference(

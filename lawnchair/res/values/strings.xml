@@ -978,6 +978,9 @@
     <string name="pref_all_apps_scrollbar_thickness_title">Scrollbar thickness</string>
 
     <string name="app_drawer_columns">App drawer columns</string>
+    <string name="drawer_open_animation_label">Open animation</string>
+    <string name="drawer_open_animation_slide_up">Slide up</string>
+    <string name="drawer_open_animation_fade_in">Fade in</string>
     <string name="drawer_style_label">Drawer style</string>
     <string name="drawer_style_one_drawer">One drawer</string>
     <string name="drawer_style_paged_drawer">Paged drawer</string>
