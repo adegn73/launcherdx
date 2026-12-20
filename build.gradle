@@ -137,12 +137,13 @@ final def isReleaseBuild = ciBuild
         || ciRef.endsWith("-beta")
         || ciRef.endsWith("-rc")
         || ciRef.endsWith("-stable"))
-final def devReleaseName = ciBuild ? "Dev.(#${ciRunNumber})" : "Dev.(${buildCommit})"
-
-final def version = "16"
-final def releaseName = "Beta 1"
-final def versionDisplayName = "${version}.${isReleaseBuild ? releaseName : devReleaseName}"
-final def majorVersion = versionDisplayName.split("\\.")[0]
+// LauncherDX release number. Keep this equal to the newest release on GitHub: it is what About
+// and the Settings title show, and what the release APK/tag are named after. Bump it in the
+// commit that prepares a release, not before.
+final def launcherdxVersion = "1.4.0"
+final def versionDisplayName = launcherdxVersion
+// The Settings title shows this as "LauncherDX <MAJOR_VERSION>"; use the full release number.
+final def majorVersion = launcherdxVersion
 
 final def quickstepMinSdk = "35"
 final def quickstepMaxSdk = "37"
