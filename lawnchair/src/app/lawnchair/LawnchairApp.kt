@@ -79,6 +79,8 @@ class LawnchairApp : LauncherApplication() {
         // Framework crash workaround on Android 15 and below, see DecorReattachGuard.
         DecorReattachGuard.install(this)
         scheduleBaselineProfileInstall()
+        // LauncherDX: a marker per process start, to see when the launcher was restarted or killed.
+        com.android.launcher3.util.RemovalJournal.record(this, "process started (pid ${android.os.Process.myPid()})")
     }
 
     /**
