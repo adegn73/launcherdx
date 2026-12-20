@@ -140,7 +140,7 @@ final def isReleaseBuild = ciBuild
 // LauncherDX release number. Keep this equal to the newest release on GitHub: it is what About
 // and the Settings title show, and what the release APK/tag are named after. Bump it in the
 // commit that prepares a release, not before.
-final def launcherdxVersion = "1.5.0"
+final def launcherdxVersion = "1.6.0"
 final def versionDisplayName = launcherdxVersion
 // The Settings title shows this as "LauncherDX <MAJOR_VERSION>"; use the full release number.
 final def majorVersion = launcherdxVersion
