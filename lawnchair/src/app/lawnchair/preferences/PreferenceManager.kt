@@ -212,6 +212,7 @@ class PreferenceManager @Inject constructor(
     )
 
     val forceIconMonochrome = BoolPref("pref_forceIconMonochrome", false)
+    val prioritizeThemedIconSource = BoolPref("pref_prioritizeThemedIconSource", false, reloadIcons)
 
     override fun close() {
         TODO("Not yet implemented")
