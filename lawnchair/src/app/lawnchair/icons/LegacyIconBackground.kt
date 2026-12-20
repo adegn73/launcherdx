@@ -1,5 +1,6 @@
 package app.lawnchair.icons
 
+import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
@@ -48,10 +49,16 @@ object LegacyIconBackground {
     /** Share of edge pixels that must have the same colour for the edge to count as one colour. */
     private const val MIN_CONSISTENT_SHARE = 0.8f
 
-    /** Returns an opaque colour that fits the icon, or null if the icon has no uniform edge. */
+    /** Key of the on/off setting (Advanced icon settings > Match icon background). */
+    const val PREF_KEY = "pref_matchIconBackground"
+
+    /**
+     * Returns an opaque colour that fits the icon, or null if the setting is off or the icon has no
+     * uniform edge.
+     */
     @JvmStatic
-    fun fittingColor(icon: Drawable): Int? = try {
-        sample(icon)?.let { analyse(it) }
+    fun fittingColor(context: Context, icon: Drawable): Int? = try {
+        if (context.prefs.getBoolean(PREF_KEY, true)) sample(icon)?.let { analyse(it) } else null
     } catch (t: Throwable) {
         Log.w(TAG, "Could not pick a background colour for icon", t)
         null

@@ -465,6 +465,8 @@
     <string name="advanced_icon_settings_title">Advanced icon settings</string>
     <string name="reshape_unthemed_icons_title">Reshape unthemed icons</string>
     <string name="reshape_unthemed_icons_description">By adding a background</string>
+    <string name="match_icon_background_title">Match icon background</string>
+    <string name="match_icon_background_description">Use the icon\'s own colour behind it when it has one. Other icons use the lightness below</string>
 
     <!-- Fonts -->
     <string name="pref_fonts_add_fonts">Add fonts</string>

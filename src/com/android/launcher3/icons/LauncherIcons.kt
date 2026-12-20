@@ -79,7 +79,7 @@ internal constructor(
             !icon.isFromIconPack &&
             shouldWrapAdaptive(mContext)
         ) {
-            val color = LegacyIconBackground.fittingColor(icon)
+            val color = LegacyIconBackground.fittingColor(mContext, icon)
             if (color != null) {
                 val foreground = FixedScaleDrawable().apply {
                     drawable = icon
@@ -95,7 +95,7 @@ internal constructor(
 
     override fun wrapToAdaptiveIcon(icon: Drawable): AdaptiveIconDrawable {
         if (icon !is AdaptiveIconDrawable) {
-            val color = LegacyIconBackground.fittingColor(icon)
+            val color = LegacyIconBackground.fittingColor(mContext, icon)
             if (color != null) {
                 val scale = IconNormalizer(mIconBitmapSize).getScale(icon) * LEGACY_ICON_SCALE
                 // Same inset maths as BaseIconFactory.createScaledDrawable (which is private).

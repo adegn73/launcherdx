@@ -71,6 +71,13 @@ fun AdvancedIconPreferences(
                 description = stringResource(id = R.string.reshape_unthemed_icons_description),
             )
             ExpandAndShrink(visible = wrapAdaptiveIcons.state.value) {
+                SwitchPreference(
+                    adapter = prefs.matchIconBackground.getAdapter(),
+                    label = stringResource(id = R.string.match_icon_background_title),
+                    description = stringResource(id = R.string.match_icon_background_description),
+                )
+            }
+            ExpandAndShrink(visible = wrapAdaptiveIcons.state.value) {
                 SliderPreference(
                     label = stringResource(id = R.string.background_lightness_label),
                     adapter = prefs.coloredBackgroundLightness.getAdapter(),
