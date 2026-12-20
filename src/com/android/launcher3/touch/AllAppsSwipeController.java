@@ -44,6 +44,10 @@ import com.android.launcher3.Launcher;
 import com.android.launcher3.LauncherState;
 import com.android.launcher3.states.StateAnimationConfig;
 
+import app.lawnchair.allapps.FadeIn;
+import app.lawnchair.preferences2.PreferenceCacheExtensionsKt;
+import app.lawnchair.preferences2.PreferenceManager2;
+
 /**
  * TouchController to switch between NORMAL and ALL_APPS state.
  */
@@ -209,6 +213,12 @@ public class AllAppsSwipeController extends AbstractStateChangeTouchController {
             if (!config.isUserControlled()) {
                 config.setInterpolator(ANIM_VERTICAL_PROGRESS, EMPHASIZED);
             }
+            if (shouldFadeDrawerInAndOut(launcher, config)) {
+                // LauncherDX: "Fade in" open animation, in reverse: the sheet stays where it is
+                // and fades out.
+                config.setInterpolator(ANIM_VERTICAL_PROGRESS, FINAL_FRAME);
+                config.setInterpolator(ANIM_ALL_APPS_FADE, LINEAR);
+            }
             config.setInterpolator(ANIM_WORKSPACE_SCALE,
                 Interpolators.reverse(ALL_APPS_SHEET_DEPTH));
             config.setInterpolator(ANIM_HOTSEAT_SCALE, Interpolators.reverse(ALL_APPS_SHEET_DEPTH));
@@ -263,6 +273,11 @@ public class AllAppsSwipeController extends AbstractStateChangeTouchController {
             if (!config.isUserControlled()) {
                 config.setInterpolator(ANIM_VERTICAL_PROGRESS, EMPHASIZED);
             }
+            if (shouldFadeDrawerInAndOut(launcher, config)) {
+                // LauncherDX: "Fade in" open animation. The sheet is placed at once and fades in.
+                config.setInterpolator(ANIM_VERTICAL_PROGRESS, INSTANT);
+                config.setInterpolator(ANIM_ALL_APPS_FADE, DECELERATED_EASE);
+            }
             config.setInterpolator(ANIM_WORKSPACE_SCALE, ALL_APPS_SHEET_DEPTH);
             config.setInterpolator(ANIM_HOTSEAT_SCALE, ALL_APPS_SHEET_DEPTH);
             config.setInterpolator(ANIM_DEPTH, ALL_APPS_SHEET_DEPTH);
@@ -301,6 +316,20 @@ public class AllAppsSwipeController extends AbstractStateChangeTouchController {
                             ? ALL_APPS_VERTICAL_PROGRESS_MANUAL
                             : ALL_APPS_VERTICAL_PROGRESS_ATOMIC);
         }
+    }
+
+    /**
+     * Whether the drawer sheet should fade in and out instead of sliding, per the "Open
+     * animation" setting. Only for animated opens and closes (a tap, the back gesture); dragging
+     * the drawer with a finger always follows the finger.
+     */
+    private static boolean shouldFadeDrawerInAndOut(Launcher launcher, StateAnimationConfig config) {
+        if (config.isUserControlled()) {
+            return false;
+        }
+        PreferenceManager2 prefs = PreferenceManager2.getInstance(launcher);
+        return PreferenceCacheExtensionsKt.firstCached(prefs.getDrawerOpenAnimation(), prefs)
+                == FadeIn.INSTANCE;
     }
 
     /** Creates an interpolator that is 0 until the threshold, then follows given interpolator. */

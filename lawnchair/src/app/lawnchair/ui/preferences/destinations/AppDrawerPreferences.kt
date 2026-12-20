@@ -39,6 +39,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import app.lawnchair.allapps.DrawerOpenAnimation
 import app.lawnchair.allapps.DrawerStyle
 import app.lawnchair.allapps.OneDrawer
 import app.lawnchair.allapps.PagedDrawer
@@ -130,6 +131,16 @@ fun AppDrawerPreferences(
             )
         }
         PreferenceGroup(heading = stringResource(id = R.string.grid)) {
+            val drawerOpenAnimationEntries = remember {
+                DrawerOpenAnimation.values().map { animation ->
+                    ListPreferenceEntry(value = animation) { stringResource(id = animation.nameResourceId) }
+                }
+            }
+            ListPreference(
+                adapter = prefs2.drawerOpenAnimation.getAdapter(),
+                entries = drawerOpenAnimationEntries,
+                label = stringResource(id = R.string.drawer_open_animation_label),
+            )
             val drawerStyleAdapter = prefs2.drawerStyle.getAdapter()
             val drawerStyleEntries = remember {
                 DrawerStyle.values().map { style ->
