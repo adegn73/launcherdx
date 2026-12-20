@@ -52,6 +52,7 @@ constructor(
         prefs1.transparentIconBackground,
         prefs1.shadowBGIcons,
         prefs1.coloredBackgroundLightness,
+        prefs1.matchIconBackground,
         prefs1.forceIconMonochrome,
         prefs1.prioritizeThemedIconSource,
         prefs1.launcherTheme,

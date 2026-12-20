@@ -242,6 +242,8 @@ class LawnchairIconProvider @Inject constructor(
             "dti=${prefs.drawerThemedIcons.get()}," +
             "fm=${prefs.forceIconMonochrome.get()}," +
             "ptis=$prioritizeThemedIconSource," +
+            // Bump when the way old-style icons get their background changes, so cached icons rebuild.
+            "lbg=1," +
             "ov=$overrideState"
     }
 

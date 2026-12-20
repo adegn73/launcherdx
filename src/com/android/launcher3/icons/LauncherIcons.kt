@@ -19,7 +19,15 @@ import android.content.Context
 import android.graphics.Path
 import android.graphics.Rect
 import android.graphics.drawable.AdaptiveIconDrawable
+import android.graphics.drawable.ColorDrawable
+import android.graphics.drawable.Drawable
+import android.graphics.drawable.InsetDrawable
 import android.os.UserHandle
+import app.lawnchair.icons.CustomAdaptiveIconDrawable
+import app.lawnchair.icons.ExtendedBitmapDrawable.Companion.isFromIconPack
+import app.lawnchair.icons.FixedScaleDrawable
+import app.lawnchair.icons.LegacyIconBackground
+import app.lawnchair.icons.shouldWrapAdaptive
 import com.android.launcher3.Flags
 import com.android.launcher3.InvariantDeviceProfile
 import com.android.launcher3.dagger.ApplicationContext
@@ -56,6 +64,57 @@ internal constructor(
     fun recycle() {
         clear()
         pool.add(this)
+    }
+
+    /**
+     * Old-style (non-adaptive) icons get a background that fits the icon when it has a uniform
+     * edge colour; otherwise the normal wrapping (white / lightness setting) is used.
+     */
+    override fun normalizeAndWrapToAdaptiveIcon(
+        icon: Drawable?,
+        outScale: FloatArray,
+    ): Drawable? {
+        if (icon != null &&
+            icon !is AdaptiveIconDrawable &&
+            !icon.isFromIconPack &&
+            shouldWrapAdaptive(mContext)
+        ) {
+            val color = LegacyIconBackground.fittingColor(mContext, icon)
+            if (color != null) {
+                val foreground = FixedScaleDrawable().apply {
+                    drawable = icon
+                    setScale(IconNormalizer(mIconBitmapSize).getScale(icon))
+                }
+                val wrapper = CustomAdaptiveIconDrawable(ColorDrawable(color), foreground)
+                outScale[0] = IconNormalizer(mIconBitmapSize).getScale(wrapper)
+                return wrapper
+            }
+        }
+        return super.normalizeAndWrapToAdaptiveIcon(icon, outScale)
+    }
+
+    override fun wrapToAdaptiveIcon(icon: Drawable): AdaptiveIconDrawable {
+        if (icon !is AdaptiveIconDrawable) {
+            val color = LegacyIconBackground.fittingColor(mContext, icon)
+            if (color != null) {
+                val scale = IconNormalizer(mIconBitmapSize).getScale(icon) * LEGACY_ICON_SCALE
+                // Same inset maths as BaseIconFactory.createScaledDrawable (which is private).
+                val w = icon.intrinsicWidth.toFloat()
+                val h = icon.intrinsicHeight.toFloat()
+                var scaleX = scale
+                var scaleY = scale
+                if (h > w && w > 0) scaleX *= w / h else if (w > h && h > 0) scaleY *= h / w
+                scaleX = (1 - scaleX) / 2
+                scaleY = (1 - scaleY) / 2
+                val wrapper = CustomAdaptiveIconDrawable(
+                    ColorDrawable(color),
+                    InsetDrawable(icon, scaleX, scaleY, scaleX, scaleY),
+                )
+                wrapper.setBounds(0, 0, 1, 1)
+                return wrapper
+            }
+        }
+        return super.wrapToAdaptiveIcon(icon)
     }
 
     override fun getUserInfo(user: UserHandle): UserIconInfo {
