@@ -643,6 +643,13 @@
     <string name="discord" translatable="false">Discord</string>
 
     <string name="legal">Legal</string>
+    <string name="diagnostics">Diagnostics</string>
+    <string name="save_log">Save log</string>
+    <string name="save_log_summary">Saves the journal, a widget check and recent system messages to the Downloads folder</string>
+    <string name="save_log_done">Saved to %1$s</string>
+    <string name="save_log_failed">Could not save the log</string>
+    <string name="relaunch_launcher">Relaunch launcher</string>
+    <string name="relaunch_launcher_summary">Restarts the launcher process</string>
     <string name="acknowledgements">Acknowledgements</string>
     <string name="about_fork_notice">LauncherDX is a fork of Lawnchair, which is built on the Android Open Source Project\'s Launcher3. Tap to visit Lawnchair on GitHub.</string>
     <string name="privacy_policy">Privacy policy</string>

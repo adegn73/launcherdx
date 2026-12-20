@@ -127,6 +127,17 @@ class ItemInflater<T>(
         TraceHelper.INSTANCE.beginSection("BIND_WIDGET_id=" + item.appWidgetId)
         try {
             val (type, reason, _, isUpdate, widgetInfo) = widgetInflater.inflateAppWidget(item)
+            RemovalJournal.record(
+                context,
+                "inflate widget id=${item.id} appWidgetId=${item.appWidgetId} " +
+                    "provider=${item.providerName} screen=${item.screenId} result=" +
+                    when (type) {
+                        WidgetInflater.TYPE_REAL -> "real"
+                        WidgetInflater.TYPE_PENDING -> "pending ($reason)"
+                        WidgetInflater.TYPE_DELETE -> "delete ($reason)"
+                        else -> "type $type"
+                    },
+            )
             if (type == WidgetInflater.TYPE_DELETE) {
                 writer.deleteItemFromDatabase(item, reason)
                 return null

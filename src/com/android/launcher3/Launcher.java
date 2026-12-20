@@ -1364,6 +1364,10 @@ public class Launcher extends StatefulActivity<LauncherState>
 
                 @Override
                 public void onStateTransitionComplete(LauncherState finalState) {
+                    if (finalState == NORMAL && mWorkspace != null) {
+                        // LauncherDX: only writes when a widget looks wrong.
+                        mWorkspace.auditWidgetViews("after state change to NORMAL", false);
+                    }
                     if (finalState == EDIT_MODE) {
                         mEditModePageDropBar.maybeShowEducationTip(Launcher.this);
                     }
@@ -2388,6 +2392,8 @@ public class Launcher extends StatefulActivity<LauncherState>
      */
     public void finishBindingItems(IntSet pagesBoundFirst) {
         TestEventEmitter.sendEvent(TestEvent.WORKSPACE_FINISH_LOADING);
+        // LauncherDX: after a (re)load, record every widget view once.
+        mWorkspace.post(() -> mWorkspace.auditWidgetViews("home screen loaded", true));
     }
 
     private boolean canAnimatePageChange() {

@@ -68,6 +68,23 @@ public final class RemovalJournal {
         }
     }
 
+    /** The journal's contents, or an empty string if there is none yet. */
+    public static synchronized String readAll(Context context) {
+        try {
+            File dir = context.getExternalFilesDir(null);
+            if (dir == null) {
+                dir = context.getFilesDir();
+            }
+            File file = new File(dir, FILE_NAME);
+            if (!file.exists()) {
+                return "";
+            }
+            return new String(Files.readAllBytes(file.toPath()), StandardCharsets.UTF_8);
+        } catch (Exception e) {
+            return "(could not read the journal: " + e + ")";
+        }
+    }
+
     private static void trimIfTooLarge(File file) throws IOException {
         if (!file.exists() || file.length() <= MAX_BYTES) {
             return;

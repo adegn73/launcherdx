@@ -17,12 +17,14 @@
 package app.lawnchair.ui.preferences.about
 
 import android.content.Intent
+import android.widget.Toast
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.core.net.toUri
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.ui.Alignment
@@ -53,9 +55,12 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import app.lawnchair.LawnchairApp
 import app.lawnchair.preferences.PreferenceManager
 import app.lawnchair.ui.preferences.LocalIsExpandedScreen
 import app.lawnchair.ui.preferences.components.NavigationActionPreference
+import app.lawnchair.ui.preferences.components.controls.ClickablePreference
+import app.lawnchair.util.DiagnosticsExport
 import app.lawnchair.ui.preferences.components.layout.PreferenceDivider
 import app.lawnchair.ui.preferences.components.layout.PreferenceGroupHeading
 import app.lawnchair.ui.preferences.components.layout.PreferenceGroupItem
@@ -218,6 +223,47 @@ fun About(
                         )
                     },
             )
+        }
+        item {
+            PreferenceGroupHeading(
+                stringResource(R.string.diagnostics),
+            )
+        }
+        item {
+            PreferenceGroupItem(
+                cutTop = false,
+                cutBottom = false,
+            ) {
+                val saveFailed = stringResource(R.string.save_log_failed)
+                val savedTemplate = stringResource(R.string.save_log_done)
+                // PreferenceGroupItem stacks its children, so the rows need their own Column.
+                Column {
+                    ClickablePreference(
+                        label = stringResource(R.string.save_log),
+                        subtitle = stringResource(R.string.save_log_summary),
+                        onClick = {
+                            val location = DiagnosticsExport.save(context).location
+                            Toast.makeText(
+                                context,
+                                if (location == null) saveFailed else String.format(savedTemplate, location),
+                                Toast.LENGTH_LONG,
+                            ).show()
+                        },
+                    )
+                    PreferenceDivider(startIndent = 16.dp)
+                    ClickablePreference(
+                        label = stringResource(R.string.relaunch_launcher),
+                        subtitle = stringResource(R.string.relaunch_launcher_summary),
+                        onClick = {
+                            com.android.launcher3.util.RemovalJournal.record(
+                                context,
+                                "relaunch requested from About",
+                            )
+                            LawnchairApp.instance.restart(false)
+                        },
+                    )
+                }
+            }
         }
         // Contributor and community lists are deliberately gone (they were Lawnchair's, not this
         // app's). Legal stays: the acknowledgements carry the open-source licence notices that

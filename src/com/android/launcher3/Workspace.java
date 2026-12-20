@@ -4037,6 +4037,71 @@ public class Workspace<T extends View & PageIndicator> extends PagedView<T>
         });
     }
 
+    /**
+     * LauncherDX: records what every widget view looks like right now. A widget that is still in
+     * the database but not drawn leaves no trace in the removal journal, so this is how such a
+     * case is told apart afterwards: a view that is gone, hidden, transparent or zero-sized.
+     *
+     * @param full if false, only widgets that look wrong are written (cheap enough to call after
+     *             every state change); if true, every widget is written.
+     */
+    public void auditWidgetViews(String reason, boolean full) {
+        try {
+            final int[] counts = new int[2];
+            final StringBuilder details = new StringBuilder();
+            mapOverItems((info, view) -> {
+                if (!(info instanceof LauncherAppWidgetInfo)) {
+                    return false;
+                }
+                LauncherAppWidgetInfo widget = (LauncherAppWidgetInfo) info;
+                counts[0]++;
+                boolean wrong = view.getVisibility() != View.VISIBLE || view.getAlpha() < 1f
+                        || view.getWidth() == 0 || view.getHeight() == 0
+                        || view.getScaleX() != 1f || view.getScaleY() != 1f
+                        || view.getTranslationX() != 0f || view.getTranslationY() != 0f;
+                View parent = view.getParent() instanceof View ? (View) view.getParent() : null;
+                View page = parent != null && parent.getParent() instanceof View
+                        ? (View) parent.getParent() : null;
+                if (page != null && page.getAlpha() < 1f && mLauncher.isInState(NORMAL)) {
+                    wrong = true;
+                }
+                if (wrong) {
+                    counts[1]++;
+                }
+                if (wrong || full) {
+                    details.append("\n    widget id=").append(widget.id)
+                            .append(" appWidgetId=").append(widget.appWidgetId)
+                            .append(" provider=").append(widget.providerName)
+                            .append(" screen=").append(widget.screenId)
+                            .append(" container=").append(widget.container)
+                            .append(wrong ? " LOOKS WRONG" : " ok")
+                            .append(" visibility=").append(view.getVisibility())
+                            .append(" alpha=").append(view.getAlpha())
+                            .append(" scale=").append(view.getScaleX()).append("x")
+                            .append(view.getScaleY())
+                            .append(" translation=").append(view.getTranslationX()).append(",")
+                            .append(view.getTranslationY())
+                            .append(" size=").append(view.getWidth()).append("x")
+                            .append(view.getHeight())
+                            .append(" shown=").append(view.isShown())
+                            .append(" pageAlpha=").append(page == null ? "n/a" : page.getAlpha())
+                            .append(" pageVisibility=")
+                            .append(page == null ? "n/a" : page.getVisibility());
+                }
+                return false;
+            });
+            if (full || counts[1] > 0) {
+                RemovalJournal.record(mLauncher, "widget audit (" + reason + "): state="
+                        + mLauncher.getStateManager().getState() + " widgets=" + counts[0]
+                        + " lookingWrong=" + counts[1] + " currentPage=" + getCurrentPage()
+                        + " workspaceAlpha=" + getAlpha() + " workspaceVisibility="
+                        + getVisibility() + details);
+            }
+        } catch (RuntimeException e) {
+            RemovalJournal.record(mLauncher, "widget audit failed: " + e);
+        }
+    }
+
     private String describeWidgetProviderState(LauncherAppWidgetInfo widget) {
         try {
             final android.content.ComponentName provider = widget.providerName;
