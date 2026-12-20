@@ -1,128 +1,73 @@
-# Contributor Covenant Code of Conduct
+# Code of Conduct
 
-## Our Pledge
+LauncherDX is a small, personal project. This page says how we treat each other
+in its issues, pull requests and discussions. It is short on purpose.
 
-We as members, contributors, and leaders pledge to make participation in our
-community a harassment-free experience for everyone, regardless of age, body
-size, visible or invisible disability, ethnicity, sex characteristics, gender
-identity and expression, level of experience, education, socio-economic status,
-nationality, personal appearance, race, religion, or sexual identity
-and orientation.
+## The idea
 
-We pledge to act and interact in ways that contribute to an open, welcoming,
-diverse, inclusive, and healthy community.
+Be decent. Assume the other person is trying to help, and that they are a real
+person reading what you write. Disagree with the idea, not the person.
 
-## Our Standards
+## What we expect
 
-Examples of behavior that contributes to a positive environment for our
-community include:
+- **Be kind and patient.** Many people here are not developers. "It doesn't
+  work" is a fine way to start a bug report, and a good reply asks what
+  happened instead of lecturing.
+- **Be specific and honest.** Say what you saw, on which phone and Android
+  version, and what you expected. If you are not sure, say so.
+- **Take feedback well.** Reviews are about the code, not about you. If you give
+  feedback, say what to change and why.
+- **Credit others.** This project builds on Lawnchair and on the Android Open
+  Source Project. Say where code, ideas and fixes come from.
+- **Respect that this is a hobby project.** There is no support contract and no
+  deadline. Requests are welcome, but nobody is owed a feature or a quick
+  answer.
 
-* Demonstrating empathy and kindness toward other people.
-* Being respectful of differing opinions, viewpoints, and experiences.
-* Giving and gracefully accepting constructive feedback.
-* Accepting responsibility and apologizing to those affected by our mistakes,
-  and learning from the experience.
-* Focusing on what is best not just for us as individuals, but for the
-  overall community.
+## What is not welcome
 
-Examples of unacceptable behavior include:
+- Harassment, insults, discrimination or personal attacks of any kind.
+- Sexual language or imagery, and unwanted attention.
+- Sharing other people's private information (addresses, phone numbers, logs
+  with personal content) without their permission.
+- Spam, advertising, and pushing the same request again and again.
+- Pressure, demands or entitlement towards the maintainer or other users.
+- Bug reports or pull requests that deliberately hide what they do, or that
+  contain malicious code.
 
-* The use of sexualized language or imagery, and sexual attention or
-  advances of any kind.
-* Trolling, insulting or derogatory comments, and personal or political attacks
-* Public or private harassment.
-* Publishing others' private information, such as a physical or email
-  address, without their explicit permission.
-* Other conduct which could reasonably be considered inappropriate in a
-  professional setting.
+## Private information in bug reports
 
-## Enforcement Responsibilities
+Logs, backups and screenshots can contain app names, contacts and other
+personal details. Look through them before you post, and remove what you do not
+want public. If you accidentally post something private, ask for it to be
+removed and it will be.
 
-Community leaders are responsible for clarifying and enforcing our standards of
-acceptable behavior and will take appropriate and fair corrective action in
-response to any behavior that they deem inappropriate, threatening, offensive,
-or harmful.
+## Where this applies
 
-Community leaders have the right and responsibility to remove, edit, or reject
-comments, commits, code, wiki edits, issues, and other contributions that are
-not aligned to this Code of Conduct, and will communicate reasons for moderation
-decisions when appropriate.
+Everywhere the project lives: issues, pull requests, discussions, comments,
+releases and any other space run under the project's name on GitHub.
 
-## Scope
+## What happens when someone breaks it
 
-This Code of Conduct applies within all community spaces, and also applies when
-an individual is officially representing the community in public spaces.
-Examples of representing our community include using an official e-mail address,
-posting via an official social media account, or acting as an appointed
-representative at an online or offline event.
+The maintainer decides, and keeps it proportionate:
 
-## Enforcement
+1. A reminder, in public or private, of what is expected.
+2. Editing or removing a comment, issue or pull request.
+3. A temporary or permanent block from the repository for repeated or serious
+   behaviour.
 
-Instances of abusive, harassing, or otherwise unacceptable behavior may be
-reported to the community leaders responsible for enforcement at
-[@lawnchairapp](https://x.com/lawnchairapp), [Telegram](https://t.co/qYev4OkvpT), or [Discord](https://discord.com/invite/3x8qNWxgGZ).
-All complaints will be reviewed and investigated promptly and fairly.
+Serious cases (threats, harassment, sharing private information) skip the
+first step.
 
-All community leaders are obligated to respect the privacy and security of the
-reporter of any incident.
+## Reporting a problem
 
-## Enforcement Guidelines
+If something bothers you, tell the maintainer, [@adegn73](https://github.com/adegn73),
+through GitHub: either use the "Report content" option on the comment, or open
+a private conversation if GitHub offers one for the repository. Reports are
+kept private and are not held against the person who makes them. If the report
+is about the maintainer, you can report the content to GitHub directly:
+https://docs.github.com/en/communities/maintaining-your-safety-on-github/reporting-abuse-or-spam
 
-Community leaders will follow these Community Impact Guidelines in determining
-the consequences for any action they deem in violation of this Code of Conduct:
+## Changes
 
-### 1. Correction
-
-**Community Impact**: Use of inappropriate language or other behavior deemed
-unprofessional or unwelcome in the community.
-
-**Consequence**: A private, written warning from community leaders, providing
-clarity around the nature of the violation and an explanation of why the
-behavior was inappropriate. A public apology may be requested.
-
-### 2. Warning
-
-**Community Impact**: A violation through a single incident or series
-of actions.
-
-**Consequence**: A warning with consequences for continued behavior. No
-interaction with the people involved, including unsolicited interaction with
-those enforcing the Code of Conduct, for a specified period of time. This
-includes avoiding interactions in community spaces as well as external channels
-like social media. Violating these terms may lead to a temporary or
-permanent ban.
-
-### 3. Temporary Ban
-
-**Community Impact**: A serious violation of community standards, including
-sustained inappropriate behavior.
-
-**Consequence**: A temporary ban from any sort of interaction or public
-communication with the community for a specified period of time. No public or
-private interaction with the people involved, including unsolicited interaction
-with those enforcing the Code of Conduct, is allowed during this period.
-Violating these terms may lead to a permanent ban.
-
-### 4. Permanent Ban
-
-**Community Impact**: Demonstrating a pattern of violation of community
-standards, including sustained inappropriate behavior, harassment of an
-individual, or aggression toward or disparagement of classes of individuals.
-
-**Consequence**: A permanent ban from any sort of public interaction within
-the community.
-
-## Attribution
-
-This Code of Conduct is adapted from the [Contributor Covenant][homepage],
-version 2.0, available at
-https://www.contributor-covenant.org/version/2/0/code_of_conduct.html.
-
-Community Impact Guidelines were inspired by [Mozilla's code of conduct
-enforcement ladder](https://github.com/mozilla/diversity).
-
-[homepage]: https://www.contributor-covenant.org
-
-For answers to common questions about this code of conduct, see the FAQ at
-https://www.contributor-covenant.org/faq. Translations are available at
-https://www.contributor-covenant.org/translations.
+This document can change. The current version in the `launcherdx` branch is the
+one that counts.
