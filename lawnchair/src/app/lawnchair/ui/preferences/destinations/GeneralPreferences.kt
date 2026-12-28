@@ -53,6 +53,7 @@ import app.lawnchair.ui.preferences.navigation.GeneralAdvancedIcons
 import app.lawnchair.ui.preferences.navigation.GeneralIconPack
 import app.lawnchair.ui.preferences.navigation.GeneralIconShape
 import app.lawnchair.ui.preferences.navigation.GeneralThemedIcons
+import app.lawnchair.ui.util.isSimpleFlavor
 import com.android.launcher3.BuildConfig
 import com.android.launcher3.R
 import com.android.launcher3.Utilities
@@ -179,26 +180,28 @@ fun GeneralPreferences(modifier: Modifier = Modifier) {
         val dotColor = prefs2.notificationDotColor.asState().value
         val dotTextColor = prefs2.notificationDotTextColor.asState().value
 
-        PreferenceGroup(heading = stringResource(id = R.string.notification_dots)) {
-            NotificationDotsPreference(enabled = notificationEnabled, serviceEnabled = serviceEnabled)
-            val canDisplayNotificationDot = notificationEnabled && serviceEnabled
-            ExpandAndShrink(visible = canDisplayNotificationDot) {
-                ColorPreference(preference = prefs2.notificationDotColor)
-            }
-            ExpandAndShrink(visible = canDisplayNotificationDot) {
-                SwitchPreference(
-                    adapter = showNotificationCountAdapter,
-                    label = stringResource(id = R.string.show_notification_count),
-                )
-            }
-            ExpandAndShrink(visible = canDisplayNotificationDot && showNotificationCount) {
-                ColorPreference(preference = prefs2.notificationDotTextColor)
-            }
-            ExpandAndShrink(visible = canDisplayNotificationDot && showNotificationCount) {
-                NotificationDotColorContrastWarnings(
-                    dotColor = dotColor,
-                    dotTextColor = dotTextColor,
-                )
+        if (!isSimpleFlavor()) {
+            PreferenceGroup(heading = stringResource(id = R.string.notification_dots)) {
+                NotificationDotsPreference(enabled = notificationEnabled, serviceEnabled = serviceEnabled)
+                val canDisplayNotificationDot = notificationEnabled && serviceEnabled
+                ExpandAndShrink(visible = canDisplayNotificationDot) {
+                    ColorPreference(preference = prefs2.notificationDotColor)
+                }
+                ExpandAndShrink(visible = canDisplayNotificationDot) {
+                    SwitchPreference(
+                        adapter = showNotificationCountAdapter,
+                        label = stringResource(id = R.string.show_notification_count),
+                    )
+                }
+                ExpandAndShrink(visible = canDisplayNotificationDot && showNotificationCount) {
+                    ColorPreference(preference = prefs2.notificationDotTextColor)
+                }
+                ExpandAndShrink(visible = canDisplayNotificationDot && showNotificationCount) {
+                    NotificationDotColorContrastWarnings(
+                        dotColor = dotColor,
+                        dotTextColor = dotTextColor,
+                    )
+                }
             }
         }
 

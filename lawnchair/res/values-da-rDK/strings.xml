@@ -158,6 +158,7 @@
     <string name="settings_pick_a_page">Pick a setting from the menu</string>
     <string name="general_label">Generelt</string>
     <string name="general_description">Farver, ikonpakker, notifikationsprikker</string>
+    <string name="general_description_simple">Farver, ikonpakker</string>
     <string name="home_screen_label">Startskærm</string>
     <string name="home_screen_description">Feed, gitter, ikoner</string>
     <string name="home_screen_actions">Home screen actions</string>
