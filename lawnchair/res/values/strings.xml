@@ -196,6 +196,7 @@
 
     <string name="general_label">General</string>
     <string name="general_description">Colors, icon packs, notification dots</string>
+    <string name="general_description_simple">Colors, icon packs</string>
 
     <string name="home_screen_label">Home screen</string>
     <string name="home_screen_description">Feed, grid, icons</string>

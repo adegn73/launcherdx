@@ -6,6 +6,7 @@ import app.lawnchair.smartspace.model.SmartspaceAction
 import app.lawnchair.smartspace.model.SmartspaceTarget
 import app.lawnchair.ui.preferences.PreferenceActivity
 import app.lawnchair.ui.preferences.navigation.Smartspace
+import app.lawnchair.ui.util.isSimpleFlavor
 import app.lawnchair.util.dropWhileBusy
 import com.android.launcher3.R
 import com.android.launcher3.dagger.ApplicationContext
@@ -25,11 +26,11 @@ class SmartspaceProvider @Inject constructor(
     @ApplicationContext private val context: Context,
 ) : SafeCloseable {
 
-    val dataSources = listOf(
+    val dataSources = listOfNotNull(
         SmartspaceWidgetReader(context),
         BatteryStatusProvider(context),
         TorchProvider(context),
-        NowPlayingProvider(context),
+        NowPlayingProvider(context).takeUnless { isSimpleFlavor() },
         OnboardingProvider(context),
     )
 

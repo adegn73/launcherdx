@@ -2,10 +2,11 @@ package app.lawnchair.gestures.config
 
 import android.app.Activity
 import android.content.Context
+import app.lawnchair.ui.util.isSimpleFlavor
 
-val gestureHandlerOptions = listOf(
+val gestureHandlerOptions = listOfNotNull(
     GestureHandlerOption.NoOp,
-    GestureHandlerOption.Recents,
+    GestureHandlerOption.Recents.takeUnless { isSimpleFlavor() },
     GestureHandlerOption.OpenNotifications,
     GestureHandlerOption.OpenQuickSettings,
     GestureHandlerOption.OpenAppDrawer,

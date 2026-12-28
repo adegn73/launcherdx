@@ -86,6 +86,7 @@ import app.lawnchair.ui.preferences.navigation.Quickstep
 import app.lawnchair.ui.preferences.navigation.Search
 import app.lawnchair.ui.preferences.navigation.Smartspace
 import app.lawnchair.ui.util.addIf
+import app.lawnchair.ui.util.isSimpleFlavor
 import app.lawnchair.util.isDefaultLauncher
 import app.lawnchair.util.restartLauncher
 import com.android.launcher3.BuildConfig
@@ -133,7 +134,9 @@ fun PreferencesDashboard(
         PreferenceGroup {
             PreferenceCategory(
                 label = stringResource(R.string.general_label),
-                description = stringResource(R.string.general_description),
+                description = stringResource(
+                    if (isSimpleFlavor()) R.string.general_description_simple else R.string.general_description,
+                ),
                 iconResource = R.drawable.ic_general,
                 onNavigate = { onNavigate(General) },
                 isSelected = currentRoute is General,
