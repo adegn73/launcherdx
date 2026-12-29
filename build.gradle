@@ -228,6 +228,8 @@ android {
 
         debug {
             applicationIdSuffix ".debug"
+            // Debug builds stay on the debug key, so keystore.properties only affects releases.
+            signingConfig signingConfigs.debug
             resValue("string", "derived_app_name", "Lawnchair (Debug)")
 
             manifestPlaceholders.quickstepMinSdk = "0"
